@@ -1,6 +1,6 @@
 # FreeRoom
 
-Which rooms in building S (campus Rosenheim, S0.01 to S1.33) are free right now, and until when.
+Which rooms in buildings A, R and S on campus Rosenheim are free right now, and until when. Labs (rooms with "Labor" in their name) are left out.
 
 FreeRoom reads the public [TH Rosenheim sPlan](https://splan.th-rosenheim.de/splan/mobile). Once a night it saves every room's timetable into a small SQLite file. The web page uses that file to list free rooms instantly, and when you tap a room it asks sPlan again for just that room, so you see a live answer before you walk over.
 
@@ -9,7 +9,7 @@ FreeRoom reads the public [TH Rosenheim sPlan](https://splan.th-rosenheim.de/spl
 ```
 GitHub Actions (nightly)            Web app (Flask, phone friendly)
 python -m freeroom.refresh  ──►  freeroom.db on the "data" branch  ──►  list of free rooms
-   ~50 requests, 1.5 s apart                                          tap a room → live check in sPlan
+   ~120 requests, 1.5 s apart                                          tap a room → live check in sPlan
 ```
 
 sPlan has no official API. The mobile site loads its data from `/splan/json?m=...`, and FreeRoom calls the same endpoints:
@@ -25,7 +25,7 @@ sPlan has no official API. The mobile site loads its data from `/splan/json?m=..
 ```bash
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements-dev.txt
-python -m freeroom.refresh            # takes about a minute, writes freeroom.db
+python -m freeroom.refresh            # takes about 3 minutes, writes freeroom.db
 flask --app freeroom.app run          # open http://127.0.0.1:5000
 ```
 
@@ -37,7 +37,7 @@ Run the tests with `pytest`.
 
 ## Settings
 
-All settings live in `freeroom/config.py` and can be changed with environment variables, for example `ROOM_FIRST=S0.01 ROOM_LAST=S2.50` to cover more rooms, or `REQUEST_DELAY=2` to be even gentler with sPlan.
+All settings live in `freeroom/config.py` and can be changed with environment variables, for example `BUILDINGS=A,B,R,S` to add a building, `EXCLUDE_WORDS=labor,praktikum` to hide more kinds of rooms, or `REQUEST_DELAY=2` to be even gentler with sPlan.
 
 ## Hosting (free)
 

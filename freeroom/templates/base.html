@@ -17,6 +17,7 @@
   a { color: inherit; }
   .list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
   .card { display:flex; justify-content:space-between; align-items:center; gap:12px; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 16px; text-decoration:none; min-height:56px; }
+  .card > span:first-child { min-width: 0; overflow-wrap: anywhere; }
   .card:active { transform: scale(.98); }
   .room { font-weight: 700; font-size: 1.2rem; font-variant-numeric: tabular-nums; }
   .sub { color: var(--muted); font-size: .85rem; }

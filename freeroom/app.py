@@ -18,7 +18,7 @@ import requests
 from flask import Flask, abort, render_template, request
 
 from . import config, db, logic
-from .splan import SplanClient, SplanError
+from .splan import SplanClient, SplanError, building_of, is_wanted
 
 log = logging.getLogger("freeroom.app")
 app = Flask(__name__)
@@ -86,6 +86,7 @@ class Query:
         self.end: dtime | None = None   # None = "from start, as long as possible"
         self.is_range = False
         self.error: str | None = None
+        self.building = (args.get("b") or "").strip().upper()   # "" = all buildings
         try:
             if args.get("day"):
                 self.day = date.fromisoformat(args["day"])
@@ -108,6 +109,8 @@ class Query:
     def params(self) -> dict:
         """URL parameters that reproduce this query (for links to the room page)."""
         out = {}
+        if self.building:
+            out["b"] = self.building
         if self.is_range:
             out["day"] = self.day.isoformat()
             out["from"] = self.start.strftime("%H:%M")
@@ -144,7 +147,7 @@ def index():
     q = Query(request.args, now)
     min_minutes = request.args.get("min", default=0, type=int)
     ctx = dict(now=now, q=q, rooms=None, min_minutes=min_minutes, refreshed_at=None,
-               covered_from=None, covered_to=None, closed=False)
+               covered_from=None, covered_to=None, closed=False, buildings=[])
     conn = _open_db()
     if conn is None:
         return render_template("index.html", error="No timetable data yet. Run the nightly refresh first.", **ctx)
@@ -152,15 +155,18 @@ def index():
         ctx["covered_from"] = covered_from = db.get_meta(conn, "covered_from")
         ctx["covered_to"] = covered_to = db.get_meta(conn, "covered_to")
         ctx["refreshed_at"] = db.get_meta(conn, "refreshed_at")
+        all_rooms = [r for r in db.rooms(conn) if is_wanted(r)]
+        ctx["buildings"] = sorted({building_of(r.name) for r in all_rooms})
+        rooms = [r for r in all_rooms if not q.building or building_of(r.name) == q.building]
         if q.error:
             return render_template("index.html", error=q.error, **ctx)
         day = q.day.isoformat()
         if not (covered_from and covered_to and covered_from <= day <= covered_to):
             return render_template("index.html", error=_not_covered(covered_from, covered_to), **ctx)
         if q.is_range:
-            free = logic.free_rooms(db.rooms(conn), db.bookings_on(conn, q.day), q.start, q.day_end, until=q.end)
+            free = logic.free_rooms(rooms, db.bookings_on(conn, q.day), q.start, q.day_end, until=q.end)
         else:
-            free = logic.free_rooms(db.rooms(conn), db.bookings_on(conn, q.day), q.start, q.day_end, min_minutes)
+            free = logic.free_rooms(rooms, db.bookings_on(conn, q.day), q.start, q.day_end, min_minutes)
     finally:
         conn.close()
     ctx["rooms"] = free

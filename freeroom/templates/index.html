@@ -1,18 +1,29 @@
 {% extends "base.html" %}
 {% block body %}
 <header>
-  <h1>Free rooms in S</h1>
+  <h1>Free rooms{% if q.building %} in {{ q.building }}{% endif %}</h1>
   <p>{% if q.is_range %}{{ q.day.strftime("%A %d.%m.") }}, {{ q.start.strftime("%H:%M") }} to {{ "end of day" if q.end == q.day_end else q.end.strftime("%H:%M") }}{% else %}Now, {{ now.strftime("%A %H:%M") }}{% endif %}{% if refreshed_at %} · plan saved {{ refreshed_at[:16].replace("T", " ") }}{% endif %}</p>
 </header>
+
+{% if buildings|length > 1 %}
+<nav class="filters buildings" aria-label="Building">
+  {% set base = q.params %}
+  <a href="{{ url_for('index', **dict(base, b=None)) }}" class="{{ 'on' if not q.building }}">All</a>
+  {% for b in buildings %}
+    <a href="{{ url_for('index', **dict(base, b=b)) }}" class="{{ 'on' if q.building == b }}">Building {{ b }}</a>
+  {% endfor %}
+</nav>
+{% endif %}
 
 <form class="range" method="get" action="{{ url_for('index') }}">
   <label>Day<input type="date" name="day" value="{{ q.day.isoformat() }}"{% if covered_from %} min="{{ covered_from }}"{% endif %}{% if covered_to %} max="{{ covered_to }}"{% endif %}></label>
   <label>From<input type="time" name="from" step="300" value="{{ q.start.strftime('%H:%M') if q.is_range }}" required></label>
   <label>To<input type="time" name="to" step="300" value="{{ q.end.strftime('%H:%M') if q.is_range and q.end != q.day_end }}" placeholder="end of day"></label>
+  {% if q.building %}<input type="hidden" name="b" value="{{ q.building }}">{% endif %}
   {% if request.args.at %}<input type="hidden" name="at" value="{{ request.args.at }}">{% endif %}
   <div class="actions">
     <button type="submit">Find rooms</button>
-    {% if q.is_range %}<a href="{{ url_for('index') }}">Back to now</a>{% endif %}
+    {% if q.is_range %}<a href="{{ url_for('index', b=q.building or None) }}">Back to now</a>{% endif %}
   </div>
   <p class="sub">Leave "To" empty to mean the rest of the day.</p>
 </form>
@@ -25,7 +36,7 @@
   {% if not q.is_range %}
   <nav class="filters">
     {% for m, label in [(0, "Any"), (30, "30+ min"), (60, "1+ h"), (90, "1.5+ h")] %}
-      <a href="?min={{ m }}{% if request.args.at %}&at={{ request.args.at }}{% endif %}" class="{{ 'on' if min_minutes == m }}">{{ label }}</a>
+      <a href="{{ url_for('index', **dict(q.params, min=m)) }}" class="{{ 'on' if min_minutes == m }}">{{ label }}</a>
     {% endfor %}
   </nav>
   {% endif %}
