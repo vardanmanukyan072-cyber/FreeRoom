@@ -1,0 +1,37 @@
+name: Nightly timetable refresh
+
+on:
+  schedule:
+    - cron: "15 2 * * *"   # every night, 03:15 / 04:15 in Rosenheim
+  workflow_dispatch: {}     # "Run workflow" button for a manual refresh
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Download room timetables from sPlan
+        run: python -m freeroom.refresh --db freeroom.db
+      - name: Publish freeroom.db on the "data" branch
+        run: |
+          mkdir publish && cp freeroom.db publish/
+          cd publish
+          git init -q -b data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add freeroom.db
+          git commit -q -m "Timetable snapshot $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" data
