@@ -75,6 +75,54 @@ def _now() -> datetime:
     return now
 
 
+class Query:
+    """What the visitor asked for: "free now" or "free on <day> from <start> to <end>"."""
+
+    def __init__(self, args, now: datetime):
+        self.day_end = _parse_hhmm(config.DAY_END)
+        self.now = now
+        self.day = now.date()
+        self.start = now.time().replace(second=0, microsecond=0)
+        self.end: dtime | None = None   # None = "from start, as long as possible"
+        self.is_range = False
+        self.error: str | None = None
+        try:
+            if args.get("day"):
+                self.day = date.fromisoformat(args["day"])
+            if args.get("from"):
+                self.start = _parse_hhmm(args["from"])
+                self.is_range = True
+                self.end = _parse_hhmm(args["to"]) if args.get("to") else self.day_end
+            elif self.day != now.date():
+                # Another day without a start time: look at the whole day.
+                self.start = _parse_hhmm(config.DAY_START)
+                self.end = self.day_end
+                self.is_range = True
+        except ValueError:
+            self.error = "That date or time doesn't look right."
+            return
+        if self.is_range and self.end <= self.start:
+            self.error = "The end time has to be after the start time."
+
+    @property
+    def params(self) -> dict:
+        """URL parameters that reproduce this query (for links to the room page)."""
+        out = {}
+        if self.is_range:
+            out["day"] = self.day.isoformat()
+            out["from"] = self.start.strftime("%H:%M")
+            if self.end and self.end != self.day_end:
+                out["to"] = self.end.strftime("%H:%M")
+        if request.args.get("at"):
+            out["at"] = request.args["at"]
+        return out
+
+    def check(self, bookings: list) -> tuple[dtime, str | None] | None:
+        if self.is_range:
+            return logic.free_between(bookings, self.start, self.end, self.day_end)
+        return logic.free_until(bookings, self.start, self.day_end)
+
+
 def _open_db():
     if not os.path.exists(config.DB_PATH):
         return None
@@ -93,25 +141,38 @@ def _maybe_sync():
 @app.get("/")
 def index():
     now = _now()
-    day_end = _parse_hhmm(config.DAY_END)
+    q = Query(request.args, now)
     min_minutes = request.args.get("min", default=0, type=int)
+    ctx = dict(now=now, q=q, rooms=None, min_minutes=min_minutes, refreshed_at=None,
+               covered_from=None, covered_to=None, closed=False)
     conn = _open_db()
     if conn is None:
-        return render_template("index.html", now=now, rooms=None, error="No timetable data yet. Run the nightly refresh first.")
+        return render_template("index.html", error="No timetable data yet. Run the nightly refresh first.", **ctx)
     try:
-        covered_from = db.get_meta(conn, "covered_from")
-        covered_to = db.get_meta(conn, "covered_to")
-        refreshed_at = db.get_meta(conn, "refreshed_at")
-        today = now.date().isoformat()
-        if not (covered_from and covered_to and covered_from <= today <= covered_to):
-            return render_template("index.html", now=now, rooms=None, refreshed_at=refreshed_at,
-                                   error="The saved timetable does not cover today. Waiting for the next refresh.")
-        free = logic.free_rooms(db.rooms(conn), db.bookings_on(conn, now.date()), now.time(), day_end, min_minutes)
+        ctx["covered_from"] = covered_from = db.get_meta(conn, "covered_from")
+        ctx["covered_to"] = covered_to = db.get_meta(conn, "covered_to")
+        ctx["refreshed_at"] = db.get_meta(conn, "refreshed_at")
+        if q.error:
+            return render_template("index.html", error=q.error, **ctx)
+        day = q.day.isoformat()
+        if not (covered_from and covered_to and covered_from <= day <= covered_to):
+            return render_template("index.html", error=_not_covered(covered_from, covered_to), **ctx)
+        if q.is_range:
+            free = logic.free_rooms(db.rooms(conn), db.bookings_on(conn, q.day), q.start, q.day_end, until=q.end)
+        else:
+            free = logic.free_rooms(db.rooms(conn), db.bookings_on(conn, q.day), q.start, q.day_end, min_minutes)
     finally:
         conn.close()
-    too_early = now.time() < _parse_hhmm(config.DAY_START)
-    return render_template("index.html", now=now, rooms=free, refreshed_at=refreshed_at,
-                           closed=now.time() >= day_end or too_early, min_minutes=min_minutes)
+    ctx["rooms"] = free
+    if not q.is_range:
+        ctx["closed"] = q.start >= q.day_end or q.start < _parse_hhmm(config.DAY_START)
+    return render_template("index.html", error=None, **ctx)
+
+
+def _not_covered(covered_from: str | None, covered_to: str | None) -> str:
+    if covered_from and covered_to:
+        return f"The saved timetable only covers {covered_from} to {covered_to}."
+    return "The saved timetable does not cover that day. Waiting for the next refresh."
 
 
 def live_bookings(room_id: int, day: date) -> list:
@@ -140,14 +201,16 @@ def room(room_id: int):
     if room_id not in known:
         abort(404)       # only rooms in our range; keeps sPlan traffic bounded
     now = _now()
-    day_end = _parse_hhmm(config.DAY_END)
+    q = Query(request.args, now)
+    if q.error:
+        abort(400)
+    ctx = dict(room=known[room_id], now=now, q=q, bookings=[], status=None, error=False)
     try:
-        items = live_bookings(room_id, now.date())
+        items = live_bookings(room_id, q.day)
     except (SplanError, requests.RequestException) as exc:
         log.warning("Live check failed: %s", exc)
-        return render_template("room.html", room=known[room_id], now=now, error=True, bookings=[], status=None)
-    status = logic.free_until(items, now.time(), day_end)
-    return render_template("room.html", room=known[room_id], now=now, error=False, bookings=items, status=status)
+        return render_template("room.html", **{**ctx, "error": True})
+    return render_template("room.html", **{**ctx, "bookings": items, "status": q.check(items)})
 
 
 @app.get("/healthz")

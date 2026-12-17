@@ -37,13 +37,30 @@ def free_until(bookings: list[Booking], now: dtime, day_end: dtime) -> tuple[dti
     return nxt.start, nxt.title
 
 
+def free_between(bookings: list[Booking], start: dtime, end: dtime,
+                 day_end: dtime) -> tuple[dtime, str | None] | None:
+    """If the room is free for the whole of [start, end), return how long it
+    stays free after that (until, next booking title); otherwise None."""
+    end = min(end, day_end)
+    if start >= end:
+        return None
+    for b in bookings:
+        if b.start < end and b.end > start:
+            return None
+    return free_until(bookings, start, day_end)
+
+
 def free_rooms(rooms: list[Room], bookings: dict[int, list[Booking]], now: dtime,
-               day_end: dtime, min_minutes: int = 0) -> list[FreeRoom]:
-    """Rooms free at `now`, longest free time first, then by room name."""
+               day_end: dtime, min_minutes: int = 0, until: dtime | None = None) -> list[FreeRoom]:
+    """Rooms free from `now` (through `until`, if given), longest free time first."""
     now_minutes = now.hour * 60 + now.minute
     result = []
     for room in rooms:
-        found = free_until(bookings.get(room.id, []), now, day_end)
+        items = bookings.get(room.id, [])
+        if until is None:
+            found = free_until(items, now, day_end)
+        else:
+            found = free_between(items, now, until, day_end)
         if found is None:
             continue
         until, title = found

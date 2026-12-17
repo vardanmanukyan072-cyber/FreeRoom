@@ -39,3 +39,29 @@ def test_index_shows_until(client):
 
 def test_unknown_room_is_404(client):
     assert client.get("/room/999").status_code == 404
+
+
+def test_range_excludes_rooms_booked_inside_it(client):
+    page = client.get("/?from=09:00&to=12:00").get_data(as_text=True)
+    assert "S0.02" in page
+    assert ">S0.01<" not in page
+
+
+def test_range_touching_a_booking_is_free(client):
+    page = client.get("/?from=11:15&to=13:00").get_data(as_text=True)
+    assert ">S0.01<" in page
+
+
+def test_range_without_end_means_rest_of_day(client):
+    page = client.get("/?from=12:00").get_data(as_text=True)
+    assert ">S0.01<" in page and "end of day" in page
+
+
+def test_range_end_before_start_shows_error(client):
+    page = client.get("/?from=15:00&to=13:00").get_data(as_text=True)
+    assert "has to be after" in page
+
+
+def test_day_outside_saved_plan_shows_message(client):
+    page = client.get("/?day=2030-01-07&from=10:00").get_data(as_text=True)
+    assert "only covers" in page
