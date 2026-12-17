@@ -29,6 +29,8 @@ python -m freeroom.refresh            # takes about a minute, writes freeroom.db
 flask --app freeroom.app run          # open http://127.0.0.1:5000
 ```
 
+Use the Day / From / To form to find rooms free for a whole time range, for example 13:00 to 18:00. Leave "To" empty for the rest of the day.
+
 Add `?at=10:00` to the address to see what the page would show at another time today. `?min=60` shows only rooms free for at least an hour.
 
 Run the tests with `pytest`.
@@ -48,4 +50,3 @@ The free Render tier sleeps after 15 minutes without visitors, so the first visi
 
 - Filters: room type (lecture room vs lab), projector, seats
 - Other buildings and campuses
-- "Free from 14:00" search for planning ahead

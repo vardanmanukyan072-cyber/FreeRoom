@@ -2,34 +2,36 @@
 {% block title %}{{ room.name }} · FreeRoom{% endblock %}
 {% block body %}
 <header>
-  <p><a href="{{ url_for('index') }}{% if request.args.at %}?at={{ request.args.at }}{% endif %}">← all rooms</a></p>
+  <p><a href="{{ url_for('index', **q.params) }}">← all rooms</a></p>
   <h1>{{ room.name }}</h1>
   <p>{{ room.description }}</p>
 </header>
 
+{% set when = q.day.strftime("%A %d.%m.") ~ ", " ~ q.start.strftime("%H:%M") ~ " to " ~ ("end of day" if q.end == q.day_end else q.end.strftime("%H:%M")) if q.is_range else "right now" %}
 {% if error %}
   <p class="note">Could not reach sPlan just now, so this room is not confirmed. Try again in a minute.</p>
 {% elif status %}
-  <p><span class="pill ok">Free now until {{ status[0].strftime("%H:%M") }}</span></p>
+  <p><span class="pill ok">Free {{ when }}{% if not q.is_range or status[0] != q.end %} · until {{ status[0].strftime("%H:%M") }}{% endif %}</span></p>
   <p class="sub">Checked live in sPlan at {{ now.strftime("%H:%M") }}.</p>
 {% else %}
-  <p><span class="pill bad">Not free right now</span></p>
+  <p><span class="pill bad">Not free {{ when }}</span></p>
   <p class="sub">Checked live in sPlan at {{ now.strftime("%H:%M") }}.</p>
 {% endif %}
 
 {% if not error %}
-<h2 style="font-size:1.05rem;margin-top:20px">Today in {{ room.name }}</h2>
+<h2 style="font-size:1.05rem;margin-top:20px">{{ q.day.strftime("%A %d.%m.") }} in {{ room.name }}</h2>
   {% if bookings %}
   <table>
     {% for b in bookings %}
-    <tr class="{{ 'now' if b.start <= now.time() < b.end }}">
+    {% set hit = (b.start < q.end and b.end > q.start) if q.is_range else (b.start <= q.start < b.end) %}
+    <tr class="{{ 'now' if hit }}">
       <td class="t">{{ b.start.strftime("%H:%M") }}–{{ b.end.strftime("%H:%M") }}</td>
       <td>{{ b.title }}</td>
     </tr>
     {% endfor %}
   </table>
   {% else %}
-  <p class="note">Nothing booked today.</p>
+  <p class="note">Nothing booked that day.</p>
   {% endif %}
 {% endif %}
 {% endblock %}

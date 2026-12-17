@@ -1,6 +1,6 @@
 from datetime import date, time
 
-from freeroom.logic import free_rooms, free_until
+from freeroom.logic import free_between, free_rooms, free_until
 from freeroom.splan import Booking, Room
 
 D = date(2026, 12, 17)
@@ -38,3 +38,29 @@ def test_sorted_longest_first_and_min_filter():
     assert [f.room.name for f in result] == ["S0.01", "S0.02"]
     assert free_rooms(rooms, bookings, time(10, 30), END, min_minutes=60)[0].room.name == "S0.01"
     assert len(free_rooms(rooms, bookings, time(10, 30), END, min_minutes=60)) == 1
+
+
+def test_free_between_whole_range():
+    items = [b("08:00", "09:30"), b("18:30", "20:00", "Evening")]
+    assert free_between(items, time(13, 0), time(18, 0), END) == (time(18, 30), "Evening")
+
+
+def test_free_between_rejects_overlap_inside_range():
+    assert free_between([b("15:30", "17:00")], time(13, 0), time(18, 0), END) is None
+
+
+def test_free_between_touching_edges_is_ok():
+    items = [b("11:45", "13:00"), b("18:00", "19:00", "Next")]
+    assert free_between(items, time(13, 0), time(18, 0), END) == (time(18, 0), "Next")
+
+
+def test_free_between_rest_of_day():
+    assert free_between([b("08:00", "09:30")], time(12, 0), END, END) == (END, None)
+    assert free_between([b("20:00", "21:00")], time(12, 0), END, END) is None
+
+
+def test_free_rooms_with_range():
+    rooms = [Room(1, "S0.01"), Room(2, "S0.02")]
+    bookings = {1: [b("15:30", "17:00")]}
+    result = free_rooms(rooms, bookings, time(13, 0), END, until=time(18, 0))
+    assert [f.room.name for f in result] == ["S0.02"]
