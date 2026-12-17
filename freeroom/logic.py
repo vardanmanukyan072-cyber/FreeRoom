@@ -1,0 +1,54 @@
+"""Decide which rooms are free right now, and until when."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import time as dtime
+
+from .splan import Booking, Room, room_sort_key
+
+
+@dataclass(frozen=True)
+class FreeRoom:
+    room: Room
+    free_until: dtime          # next booking start, or closing time
+    next_title: str | None     # what starts at free_until (None = nothing today)
+
+    @property
+    def minutes_free(self) -> int:
+        return self.free_until.hour * 60 + self.free_until.minute
+
+
+def free_until(bookings: list[Booking], now: dtime, day_end: dtime) -> tuple[dtime, str | None] | None:
+    """Return (until, next booking title) if the room is free at `now`, else None."""
+    if now >= day_end:
+        return None
+    upcoming: list[Booking] = []
+    for b in bookings:
+        if b.start <= now < b.end:
+            return None
+        if b.start > now:
+            upcoming.append(b)
+    if not upcoming:
+        return day_end, None
+    nxt = min(upcoming, key=lambda b: b.start)
+    if nxt.start >= day_end:
+        return day_end, None
+    return nxt.start, nxt.title
+
+
+def free_rooms(rooms: list[Room], bookings: dict[int, list[Booking]], now: dtime,
+               day_end: dtime, min_minutes: int = 0) -> list[FreeRoom]:
+    """Rooms free at `now`, longest free time first, then by room name."""
+    now_minutes = now.hour * 60 + now.minute
+    result = []
+    for room in rooms:
+        found = free_until(bookings.get(room.id, []), now, day_end)
+        if found is None:
+            continue
+        until, title = found
+        if until.hour * 60 + until.minute - now_minutes < min_minutes:
+            continue
+        result.append(FreeRoom(room, until, title))
+    result.sort(key=lambda f: (-f.minutes_free, room_sort_key(f.room.name)))
+    return result

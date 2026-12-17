@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block body %}
+<header>
+  <h1>Free rooms in S</h1>
+  <p>{{ now.strftime("%A %H:%M") }}{% if refreshed_at %} · plan saved {{ refreshed_at[:16].replace("T", " ") }}{% endif %}</p>
+</header>
+
+{% if error %}
+  <p class="note">{{ error }}</p>
+{% elif closed %}
+  <p class="note">The building is closed right now.</p>
+{% else %}
+  <nav class="filters">
+    {% for m, label in [(0, "Any"), (30, "30+ min"), (60, "1+ h"), (90, "1.5+ h")] %}
+      <a href="?min={{ m }}{% if request.args.at %}&at={{ request.args.at }}{% endif %}" class="{{ 'on' if min_minutes == m }}">{{ label }}</a>
+    {% endfor %}
+  </nav>
+  {% if rooms %}
+    <ul class="list">
+    {% for f in rooms %}
+      <li><a class="card" href="{{ url_for('room', room_id=f.room.id) }}{% if request.args.at %}?at={{ request.args.at }}{% endif %}">
+        <span>
+          <span class="room">{{ f.room.name }}</span><br>
+          <span class="sub">{{ f.room.description or "" }}</span>
+        </span>
+        <span class="until"><b>until {{ f.free_until.strftime("%H:%M") }}</b>
+          <span class="sub">{{ "then " ~ f.next_title[:28] if f.next_title else "rest of the day" }}</span></span>
+      </a></li>
+    {% endfor %}
+    </ul>
+    <p class="sub">Tap a room to check it live in sPlan.</p>
+  {% else %}
+    <p class="note">No free room right now. Try again after the next break.</p>
+  {% endif %}
+{% endif %}
+{% endblock %}

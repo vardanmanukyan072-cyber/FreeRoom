@@ -1,0 +1,41 @@
+"""Settings shared by the scraper and the web app.
+
+Every value can be overridden with an environment variable of the same name.
+"""
+
+import os
+from zoneinfo import ZoneInfo
+
+SPLAN_BASE = os.environ.get("SPLAN_BASE", "https://splan.th-rosenheim.de/splan/json")
+# sPlan "planning unit" (semester). 0 / empty means: pick the one that covers today.
+SPLAN_PU = int(os.environ.get("SPLAN_PU", "0") or 0)
+# sPlan location id. 3 = Campus Rosenheim.
+SPLAN_LOC = int(os.environ.get("SPLAN_LOC", "3"))
+
+# Rooms we care about: building S, from ROOM_FIRST to ROOM_LAST (inclusive).
+ROOM_PREFIX = os.environ.get("ROOM_PREFIX", "S")
+ROOM_FIRST = os.environ.get("ROOM_FIRST", "S0.01")
+ROOM_LAST = os.environ.get("ROOM_LAST", "S1.33")
+
+# Seconds to wait between two requests to sPlan, so we stay polite.
+REQUEST_DELAY = float(os.environ.get("REQUEST_DELAY", "1.5"))
+USER_AGENT = os.environ.get(
+    "USER_AGENT", "FreeRoom/0.1 (student hobby project; low-volume, cached)"
+)
+
+# How many weeks ahead the nightly refresh downloads (1 = this week only).
+REFRESH_WEEKS = int(os.environ.get("REFRESH_WEEKS", "2"))
+
+DB_PATH = os.environ.get("DB_PATH", "freeroom.db")
+# Where the web app downloads the nightly database from (optional).
+DB_URL = os.environ.get("DB_URL", "")
+# How often the web app looks for a newer database at DB_URL.
+DB_SYNC_SECONDS = int(os.environ.get("DB_SYNC_SECONDS", "3600"))
+# How long a live check of one room is trusted before we ask sPlan again.
+LIVE_CACHE_SECONDS = int(os.environ.get("LIVE_CACHE_SECONDS", "300"))
+
+# Building opening hours; a room is never reported free past closing time.
+DAY_START = os.environ.get("DAY_START", "07:30")
+DAY_END = os.environ.get("DAY_END", "22:00")
+
+TZ = ZoneInfo("Europe/Berlin")

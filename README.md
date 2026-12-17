@@ -1,1 +1,51 @@
 # FreeRoom
+
+Which rooms in building S (campus Rosenheim, S0.01 to S1.33) are free right now, and until when.
+
+FreeRoom reads the public [TH Rosenheim sPlan](https://splan.th-rosenheim.de/splan/mobile). Once a night it saves every room's timetable into a small SQLite file. The web page uses that file to list free rooms instantly, and when you tap a room it asks sPlan again for just that room, so you see a live answer before you walk over.
+
+## How it works
+
+```
+GitHub Actions (nightly)            Web app (Flask, phone friendly)
+python -m freeroom.refresh  ──►  freeroom.db on the "data" branch  ──►  list of free rooms
+   ~50 requests, 1.5 s apart                                          tap a room → live check in sPlan
+```
+
+sPlan has no official API. The mobile site loads its data from `/splan/json?m=...`, and FreeRoom calls the same endpoints:
+
+| Call | What it returns |
+| --- | --- |
+| `m=getpus` | semesters (`pu`), with start and end dates |
+| `m=getros&loc=3` | all rooms on campus Rosenheim with their ids (S0.01 is id 231) |
+| `m=getTT&sel=ro&ro=<id>&pu=<pu>&dfc=<date>&loc=3&sd=true&sa=false&cb=o` | one room's week as an HTML grid; `freeroom/splan.py` turns it into bookings |
+
+## Run it on your laptop
+
+```bash
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -r requirements-dev.txt
+python -m freeroom.refresh            # takes about a minute, writes freeroom.db
+flask --app freeroom.app run          # open http://127.0.0.1:5000
+```
+
+Add `?at=10:00` to the address to see what the page would show at another time today. `?min=60` shows only rooms free for at least an hour.
+
+Run the tests with `pytest`.
+
+## Settings
+
+All settings live in `freeroom/config.py` and can be changed with environment variables, for example `ROOM_FIRST=S0.01 ROOM_LAST=S2.50` to cover more rooms, or `REQUEST_DELAY=2` to be even gentler with sPlan.
+
+## Hosting (free)
+
+1. The **Nightly timetable refresh** workflow in the Actions tab publishes `freeroom.db` to the `data` branch. Run it once by hand with "Run workflow" after merging.
+2. On [Render](https://render.com), create a new Blueprint from this repository. `render.yaml` sets up a free web service that downloads the database from the `data` branch every hour.
+
+The free Render tier sleeps after 15 minutes without visitors, so the first visit after a break takes about 30 seconds.
+
+## Ideas for later
+
+- Filters: room type (lecture room vs lab), projector, seats
+- Other buildings and campuses
+- "Free from 14:00" search for planning ahead
