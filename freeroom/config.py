@@ -30,8 +30,9 @@ REFRESH_WEEKS = int(os.environ.get("REFRESH_WEEKS", "2"))
 DB_PATH = os.environ.get("DB_PATH", "freeroom.db")
 # Where the web app downloads the nightly database from (optional).
 DB_URL = os.environ.get("DB_URL", "")
-# How often the web app looks for a newer database at DB_URL.
-DB_SYNC_SECONDS = int(os.environ.get("DB_SYNC_SECONDS", "3600"))
+# How often the web app looks for a newer database at DB_URL (a cheap
+# conditional request; it only downloads when the file changed).
+DB_SYNC_SECONDS = int(os.environ.get("DB_SYNC_SECONDS", "600"))
 # How long a live check of one room is trusted before we ask sPlan again.
 LIVE_CACHE_SECONDS = int(os.environ.get("LIVE_CACHE_SECONDS", "300"))
 

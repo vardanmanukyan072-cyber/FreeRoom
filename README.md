@@ -42,7 +42,7 @@ All settings live in `freeroom/config.py` and can be changed with environment va
 ## Hosting (free)
 
 1. The **Nightly timetable refresh** workflow in the Actions tab publishes `freeroom.db` to the `data` branch. Run it once by hand with "Run workflow" after merging.
-2. On [Render](https://render.com), create a new Blueprint from this repository. `render.yaml` sets up a free web service that downloads the database from the `data` branch every hour.
+2. On [Render](https://render.com), create a new Blueprint from this repository. `render.yaml` sets up a free web service that checks the `data` branch for a newer database every 10 minutes.
 
 The free Render tier sleeps after 15 minutes without visitors, so the first visit after a break takes about 30 seconds.
 
