@@ -153,6 +153,18 @@ def room_sort_key(name: str) -> tuple:
     return (m.group(1).upper(), int(m.group(2)), int(m.group(3)), m.group(4))
 
 
-def in_range(name: str, first: str = config.ROOM_FIRST, last: str = config.ROOM_LAST) -> bool:
-    key = room_sort_key(name)
-    return room_sort_key(first) <= key <= room_sort_key(last) and key[0] == room_sort_key(first)[0]
+def building_of(name: str) -> str:
+    """'S1.04a' -> 'S', 'R-1.10' -> 'R'."""
+    m = re.match(r"[A-Za-z]+", name.strip())
+    return m.group(0).upper() if m else ""
+
+
+def is_wanted(room: Room, buildings: list[str] = config.BUILDINGS,
+              exclude_words: list[str] = config.EXCLUDE_WORDS) -> bool:
+    """In one of our buildings, and not a lab (or other excluded kind of room)."""
+    if building_of(room.name) not in buildings:
+        return False
+    if not re.fullmatch(r"[A-Za-z]+-?\d+\.\d+[a-z]*", room.name.strip()):
+        return False    # skip odd entries that are not real room numbers
+    text = f"{room.name} {room.description}".lower()
+    return not any(word in text for word in exclude_words)

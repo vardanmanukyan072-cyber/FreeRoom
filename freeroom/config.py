@@ -12,10 +12,11 @@ SPLAN_PU = int(os.environ.get("SPLAN_PU", "0") or 0)
 # sPlan location id. 3 = Campus Rosenheim.
 SPLAN_LOC = int(os.environ.get("SPLAN_LOC", "3"))
 
-# Rooms we care about: building S, from ROOM_FIRST to ROOM_LAST (inclusive).
-ROOM_PREFIX = os.environ.get("ROOM_PREFIX", "S")
-ROOM_FIRST = os.environ.get("ROOM_FIRST", "S0.01")
-ROOM_LAST = os.environ.get("ROOM_LAST", "S1.33")
+# Buildings we care about (the letters room names start with), comma separated.
+BUILDINGS = [b.strip().upper() for b in os.environ.get("BUILDINGS", "A,R,S").split(",") if b.strip()]
+# Rooms whose name or description contains one of these words are skipped
+# (case-insensitive). "labor" drops labs such as "Labor für Werkstoffprüfung".
+EXCLUDE_WORDS = [w.strip().lower() for w in os.environ.get("EXCLUDE_WORDS", "labor").split(",") if w.strip()]
 
 # Seconds to wait between two requests to sPlan, so we stay polite.
 REQUEST_DELAY = float(os.environ.get("REQUEST_DELAY", "1.5"))

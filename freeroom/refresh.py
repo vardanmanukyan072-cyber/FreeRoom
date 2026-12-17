@@ -12,7 +12,7 @@ import logging
 from datetime import date, datetime, timedelta
 
 from . import config, db
-from .splan import SplanClient, in_range, room_sort_key
+from .splan import SplanClient, is_wanted, room_sort_key
 
 log = logging.getLogger("freeroom.refresh")
 
@@ -23,11 +23,11 @@ def refresh(db_path: str, weeks: int, start: date | None = None, client: SplanCl
     monday = today - timedelta(days=today.weekday())
 
     rooms = sorted(
-        (r for r in client.rooms() if in_range(r.name)),
+        (r for r in client.rooms() if is_wanted(r)),
         key=lambda r: room_sort_key(r.name),
     )
     if not rooms:
-        raise SystemExit(f"No rooms between {config.ROOM_FIRST} and {config.ROOM_LAST} found in sPlan")
+        raise SystemExit(f"No rooms in buildings {config.BUILDINGS} found in sPlan")
     log.info("Found %d rooms: %s", len(rooms), ", ".join(r.name for r in rooms))
 
     bookings = {r.id: [] for r in rooms}

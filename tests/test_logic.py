@@ -64,3 +64,12 @@ def test_free_rooms_with_range():
     bookings = {1: [b("15:30", "17:00")]}
     result = free_rooms(rooms, bookings, time(13, 0), END, until=time(18, 0))
     assert [f.room.name for f in result] == ["S0.02"]
+
+
+def test_short_free_room_is_listed_after_a_long_one():
+    # Regression: the "until" argument used to be overwritten inside the loop,
+    # so after the first free room every later room was checked as a range.
+    rooms = [Room(1, "S0.01"), Room(2, "S0.02")]
+    bookings = {2: [b("15:30", "17:00")]}
+    result = free_rooms(rooms, bookings, time(14, 50), END)
+    assert [(f.room.name, f.free_until) for f in result] == [("S0.01", END), ("S0.02", time(15, 30))]

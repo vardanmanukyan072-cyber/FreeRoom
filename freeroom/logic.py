@@ -63,9 +63,9 @@ def free_rooms(rooms: list[Room], bookings: dict[int, list[Booking]], now: dtime
             found = free_between(items, now, until, day_end)
         if found is None:
             continue
-        until, title = found
-        if until.hour * 60 + until.minute - now_minutes < min_minutes:
+        free_to, title = found
+        if free_to.hour * 60 + free_to.minute - now_minutes < min_minutes:
             continue
-        result.append(FreeRoom(room, until, title))
+        result.append(FreeRoom(room, free_to, title))
     result.sort(key=lambda f: (-f.minutes_free, room_sort_key(f.room.name)))
     return result

@@ -1,7 +1,7 @@
 from datetime import date, time
 from pathlib import Path
 
-from freeroom.splan import in_range, parse_timetable, room_sort_key
+from freeroom.splan import Room, building_of, is_wanted, parse_timetable, room_sort_key
 
 FIXTURE = Path(__file__).with_name("fixture_room_week.html").read_text(encoding="utf-8")
 
@@ -25,10 +25,16 @@ def test_titles_are_unescaped():
     assert any("Strömungsmechanik" in t for t in titles)
 
 
-def test_room_range():
-    assert in_range("S0.01") and in_range("S1.33") and in_range("S0.57")
-    assert not in_range("S1.46")
-    assert not in_range("S-1.38")
-    assert not in_range("S2.45")
-    assert not in_range("A0.01a")
+def test_building_of():
+    assert building_of("S1.04a") == "S"
+    assert building_of("R-1.10") == "R"
+
+
+def test_wanted_rooms_skip_labs_and_other_buildings():
+    assert is_wanted(Room(1, "S0.01", "Seminarraum"))
+    assert is_wanted(Room(2, "R0.02", "Hörsaal"))
+    assert is_wanted(Room(3, "A1.03", "Hörsaal (Physik)"))
+    assert not is_wanted(Room(4, "S0.12", "Labor für Werkstoffprüfung"))
+    assert not is_wanted(Room(5, "A0.06a", "Forschungslabor"))
+    assert not is_wanted(Room(6, "B0.01", "Seminarraum"))
     assert room_sort_key("S0.9") < room_sort_key("S0.12")

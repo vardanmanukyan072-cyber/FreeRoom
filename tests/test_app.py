@@ -13,7 +13,8 @@ def client(tmp_path, monkeypatch):
     conn = db.connect(str(path))
     db.replace_all(
         conn,
-        [Room(1, "S0.01", "Seminarraum"), Room(2, "S0.02", "Seminarraum")],
+        [Room(1, "S0.01", "Seminarraum"), Room(2, "S0.02", "Seminarraum"),
+         Room(3, "R0.02", "Hörsaal"), Room(4, "S0.12", "Labor für Werkstoffprüfung")],
         {1: [Booking(today, time(9, 45), time(11, 15), "Baustatik")]},
         datetime.now(config.TZ),
     )
@@ -65,3 +66,22 @@ def test_range_end_before_start_shows_error(client):
 def test_day_outside_saved_plan_shows_message(client):
     page = client.get("/?day=2030-01-07&from=10:00").get_data(as_text=True)
     assert "only covers" in page
+
+
+def test_labs_are_hidden(client):
+    page = client.get("/?at=10:00").get_data(as_text=True)
+    assert "S0.12" not in page
+
+
+def test_building_picker_filters_rooms(client):
+    page = client.get("/?at=10:00&b=R").get_data(as_text=True)
+    assert ">R0.02<" in page and ">S0.02<" not in page
+    assert "Building S" in page and "Building R" in page
+    page = client.get("/?at=10:00").get_data(as_text=True)
+    assert ">R0.02<" in page and ">S0.02<" in page
+
+
+def test_building_is_kept_in_range_search_links(client):
+    page = client.get("/?b=R&from=12:00").get_data(as_text=True)
+    assert 'name="b" value="R"' in page
+    assert "b=R" in page.split('class="card"')[1]
