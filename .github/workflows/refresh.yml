@@ -1,8 +1,16 @@
 name: Nightly timetable refresh
 
 on:
+  # GitHub starts scheduled runs late when it is busy: the 02:15 UTC run
+  # actually started between 07:56 and 08:57 UTC in December 2026, so the
+  # "nightly" data only arrived mid-morning. Several slots at odd minutes
+  # (less crowded than :00/:15) make sure a fresh plan is there before the
+  # first lectures, and the daytime runs pick up same-day cancellations.
+  # Times are UTC; Rosenheim is UTC+1 in winter, UTC+2 in summer.
   schedule:
-    - cron: "15 2 * * *"   # every night, 03:15 / 04:15 in Rosenheim
+    - cron: "37 0 * * *"      # night run
+    - cron: "41 3 * * *"      # backup in case the night run is delayed or fails
+    - cron: "23 9,13 * * 1-5" # weekdays around 10:30 and 14:30, for same-day changes
   workflow_dispatch: {}     # "Run workflow" button for a manual refresh
 
 permissions:

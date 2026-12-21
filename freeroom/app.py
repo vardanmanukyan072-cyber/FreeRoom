@@ -18,6 +18,7 @@ import requests
 from flask import Flask, abort, redirect, render_template, request
 
 from . import config, db, logic
+from .hours import opening_hours
 from .splan import SplanClient, SplanError, building_of, is_wanted, room_sort_key
 
 log = logging.getLogger("freeroom.app")
@@ -107,7 +108,6 @@ class Query:
     """What the visitor asked for: "free now" or "free on <day> from <start> to <end>"."""
 
     def __init__(self, args, now: datetime):
-        self.day_end = _parse_hhmm(config.DAY_END)
         self.now = now
         self.day = now.date()
         self.start = now.time().replace(second=0, microsecond=0)
@@ -121,6 +121,15 @@ class Query:
         try:
             if args.get("day"):
                 self.day = date.fromisoformat(args["day"])
+        except ValueError:
+            self.day_end = _parse_hhmm(config.DAY_END)
+            self.error = "That date or time doesn't look right."
+            return
+        openings = [o for o in (opening_hours(b, self.day) for b in self.buildings) if o]
+        # Opening hours of the buildings in view: "end of day" is when the last one closes.
+        self.day_open = min((o[0] for o in openings), default=None)
+        self.day_end = max((o[1] for o in openings), default=_parse_hhmm(config.DAY_END))
+        try:
             if args.get("from"):
                 self.start = _parse_hhmm(args["from"])
                 self.is_range = True
@@ -133,7 +142,7 @@ class Query:
                     self.end = self.day_end
             elif self.day != now.date():
                 # Another day without a start time: look at the whole day.
-                self.start = _parse_hhmm(config.DAY_START)
+                self.start = self.day_open or _parse_hhmm(config.DAY_START)
                 self.end = self.day_end
                 self.is_range = True
         except ValueError:
@@ -169,10 +178,25 @@ class Query:
         end = "end of day" if self.end == self.day_end else self.end.strftime("%H:%M")
         return f"{day}, {start} to {end}"
 
-    def check(self, bookings: list) -> tuple[dtime, str | None] | None:
+    @property
+    def buildings(self) -> list[str]:
+        return [self.building] if self.building else config.BUILDINGS
+
+    def is_open(self) -> bool:
+        """Is any building in view open at the start time on that day?"""
+        return any(o and o[0] <= self.start < o[1]
+                   for o in (opening_hours(b, self.day) for b in self.buildings))
+
+    def hours_for(self, room) -> tuple[dtime, dtime] | None:
+        return opening_hours(building_of(room.name), self.day)
+
+    def check(self, bookings: list, room) -> tuple[dtime, str | None] | None:
+        opening = self.hours_for(room)
+        if opening is None or self.start < opening[0]:
+            return None
         if self.is_range:
-            return logic.free_between(bookings, self.start, self.end, self.day_end)
-        return logic.free_until(bookings, self.start, self.day_end)
+            return logic.free_between(bookings, self.start, self.end, opening[1])
+        return logic.free_until(bookings, self.start, opening[1])
 
 
 def _add_minutes(t: dtime, minutes: int, cap: dtime) -> dtime:
@@ -236,10 +260,9 @@ def index():
         bookings = db.bookings_on(conn, q.day)
     finally:
         conn.close()
-    if not q.is_range:
-        ctx["closed"] = q.start >= q.day_end or q.start < _parse_hhmm(config.DAY_START)
+    ctx["closed"] = q.day_open is None or (not q.is_range and not q.is_open())
     others = [r for r in rooms if r.id not in favs]
-    ctx["rooms"] = logic.free_rooms(others, bookings, q.start, q.day_end, q.min_minutes,
+    ctx["rooms"] = logic.free_rooms(others, bookings, q.start, q.hours_for, q.min_minutes,
                                     until=q.end if q.is_range else None)
     if not ctx["closed"]:
         ctx["favorites"] = [_favorite_status(r, bookings.get(r.id, []), q)
@@ -248,10 +271,14 @@ def index():
 
 
 def _favorite_status(room, bookings: list, q: Query) -> dict:
-    found = q.check(bookings)
+    opening = q.hours_for(room)
+    if opening is None or not opening[0] <= q.start < opening[1]:
+        opens = opening[0] if opening and q.start < opening[0] else None
+        return dict(room=room, free=False, closed=True, opens=opens)
+    found = q.check(bookings, room)
     if found:
         return dict(room=room, free=True, until=found[0], next_title=found[1])
-    return dict(room=room, free=False, again=logic.free_again_at(bookings, q.start, q.day_end))
+    return dict(room=room, free=False, again=logic.free_again_at(bookings, q.start, opening[1]))
 
 
 def _index_page(**ctx):
@@ -297,13 +324,15 @@ def room(room_id: int):
     if q.error:
         abort(400)
     ctx = dict(room=known[room_id], now=now, q=q, bookings=[], status=None, error=False,
-               is_favorite=room_id in _cookie_ids(FAV_COOKIE), is_hidden=room_id in _cookie_ids(HIDE_COOKIE))
+               is_favorite=room_id in _cookie_ids(FAV_COOKIE), is_hidden=room_id in _cookie_ids(HIDE_COOKIE),
+               hours=None)
     try:
         items = live_bookings(room_id, q.day)
     except (SplanError, requests.RequestException) as exc:
         log.warning("Live check failed: %s", exc)
         return render_template("room.html", **{**ctx, "error": True})
-    return render_template("room.html", **{**ctx, "bookings": items, "status": q.check(items)})
+    return render_template("room.html", **{**ctx, "bookings": items, "status": q.check(items, known[room_id]),
+                                            "hours": q.hours_for(known[room_id])})
 
 
 @app.post("/prefs")

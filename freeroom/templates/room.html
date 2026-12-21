@@ -24,11 +24,13 @@
 {% if is_hidden %}<p class="sub">This room is hidden from your list.</p>{% endif %}
 
 {% set when = q.label %}
-{% if error %}
+{% if not error and hours is none %}
+  <p><span class="pill bad">Building closed on {{ q.day.strftime("%A") }}</span></p>
+{% elif error %}
   <p class="note">Could not reach sPlan just now, so this room is not confirmed. Try again in a minute.</p>
 {% elif status %}
   <p><span class="pill ok">Free {{ when }}{% if not q.is_range or q.open_end or status[0] != q.end %} · until {{ status[0].strftime("%H:%M") }}{% endif %}</span></p>
-  <p class="sub">Checked live in sPlan at {{ now.strftime("%H:%M") }}.</p>
+  <p class="sub">Checked live in sPlan at {{ now.strftime("%H:%M") }}.{% if status[1] is none %} The building closes at {{ hours[1].strftime("%H:%M") }}.{% endif %}</p>
 {% else %}
   <p><span class="pill bad">Not free {{ when }}</span></p>
   <p class="sub">Checked live in sPlan at {{ now.strftime("%H:%M") }}.</p>

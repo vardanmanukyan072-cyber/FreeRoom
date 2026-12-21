@@ -2,7 +2,7 @@
 
 Which rooms in buildings A, R and S on campus Rosenheim are free right now, and until when. Labs (rooms with "Labor" in their name) are left out.
 
-FreeRoom reads the public [TH Rosenheim sPlan](https://splan.th-rosenheim.de/splan/mobile). Once a night it saves every room's timetable into a small SQLite file. The web page uses that file to list free rooms instantly, and when you tap a room it asks sPlan again for just that room, so you see a live answer before you walk over.
+FreeRoom reads the public [TH Rosenheim sPlan](https://splan.th-rosenheim.de/splan/mobile). Every night (with a backup run before morning, and two more on weekdays to catch same-day changes) it saves every room's timetable into a small SQLite file. The web page uses that file to list free rooms instantly, and when you tap a room it asks sPlan again for just that room, so you see a live answer before you walk over.
 
 ## How it works
 
@@ -42,6 +42,8 @@ Run the tests with `pytest`.
 ## Settings
 
 All settings live in `freeroom/config.py` and can be changed with environment variables, for example `BUILDINGS=A,B,R,S` to add a building, `EXCLUDE_WORDS=labor,praktikum` to hide more kinds of rooms, or `REQUEST_DELAY=2` to be even gentler with sPlan.
+
+Rooms are only listed while their building is open, using the lecture-period hours from the [campus page](https://www.th-rosenheim.de/die-hochschule/standorte/campus-rosenheim): A Mon–Fri 07:00–23:00 and Sat 07:00–17:00, R Mon–Fri 07:00–20:30, S Mon–Fri 07:00–21:30 and Sat 07:00–17:00, closed on Sundays. Change them with `BUILDING_HOURS`, for example `BUILDING_HOURS=A=07:00-23:00/07:00-17:00,R=07:00-20:30`.
 
 ## Hosting (free)
 

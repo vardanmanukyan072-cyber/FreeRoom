@@ -5,6 +5,7 @@ from freeroom.splan import Booking, Room
 
 D = date(2026, 12, 17)
 END = time(22, 0)
+OPEN = lambda room: (time(7, 0), END)  # noqa: E731
 
 
 def b(start, end, title="Lecture"):
@@ -34,10 +35,10 @@ def test_closed_after_day_end():
 def test_sorted_longest_first_and_min_filter():
     rooms = [Room(1, "S0.02"), Room(2, "S0.01"), Room(3, "S1.01")]
     bookings = {1: [b("11:00", "12:00")], 3: [b("10:00", "11:00")]}
-    result = free_rooms(rooms, bookings, time(10, 30), END)
+    result = free_rooms(rooms, bookings, time(10, 30), OPEN)
     assert [f.room.name for f in result] == ["S0.01", "S0.02"]
-    assert free_rooms(rooms, bookings, time(10, 30), END, min_minutes=60)[0].room.name == "S0.01"
-    assert len(free_rooms(rooms, bookings, time(10, 30), END, min_minutes=60)) == 1
+    assert free_rooms(rooms, bookings, time(10, 30), OPEN, min_minutes=60)[0].room.name == "S0.01"
+    assert len(free_rooms(rooms, bookings, time(10, 30), OPEN, min_minutes=60)) == 1
 
 
 def test_free_between_whole_range():
@@ -62,7 +63,7 @@ def test_free_between_rest_of_day():
 def test_free_rooms_with_range():
     rooms = [Room(1, "S0.01"), Room(2, "S0.02")]
     bookings = {1: [b("15:30", "17:00")]}
-    result = free_rooms(rooms, bookings, time(13, 0), END, until=time(18, 0))
+    result = free_rooms(rooms, bookings, time(13, 0), OPEN, until=time(18, 0))
     assert [f.room.name for f in result] == ["S0.02"]
 
 
@@ -71,7 +72,7 @@ def test_short_free_room_is_listed_after_a_long_one():
     # so after the first free room every later room was checked as a range.
     rooms = [Room(1, "S0.01"), Room(2, "S0.02")]
     bookings = {2: [b("15:30", "17:00")]}
-    result = free_rooms(rooms, bookings, time(14, 50), END)
+    result = free_rooms(rooms, bookings, time(14, 50), OPEN)
     assert [(f.room.name, f.free_until) for f in result] == [("S0.01", END), ("S0.02", time(15, 30))]
 
 
@@ -79,3 +80,16 @@ def test_free_again_follows_back_to_back_bookings():
     items = [b("11:15", "12:45"), b("09:45", "11:15"), b("14:00", "15:00")]
     assert free_again_at(items, time(10, 0), END) == time(12, 45)
     assert free_again_at([b("20:00", "22:00")], time(21, 0), END) is None
+
+
+def test_rooms_close_with_their_building():
+    rooms = [Room(1, "A0.01"), Room(2, "R0.01"), Room(3, "S0.01")]
+    hours = {"A": (time(7, 0), time(23, 0)), "R": (time(7, 0), time(20, 30)), "S": None}
+    result = free_rooms(rooms, {}, time(18, 0), lambda r: hours[r.name[0]])
+    assert [(f.room.name, f.free_until, f.next_title) for f in result] == [
+        ("A0.01", time(23, 0), None), ("R0.01", time(20, 30), None)]
+
+
+def test_room_is_not_free_before_its_building_opens():
+    rooms = [Room(1, "A0.01")]
+    assert free_rooms(rooms, {}, time(6, 30), lambda r: (time(7, 0), END)) == []
