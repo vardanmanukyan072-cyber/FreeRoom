@@ -31,7 +31,7 @@
 {% if error %}
   <p class="note">{{ error }}</p>
 {% elif closed %}
-  <p class="note">The building is closed right now. Pick a time above to plan ahead.</p>
+  <p class="note">{% if q.day_open is none %}The {{ "building is" if q.building else "buildings are" }} closed all day on {{ q.day.strftime("%A") }}.{% else %}The {{ "building is" if q.building else "buildings are" }} closed right now. Pick a time above to plan ahead.{% endif %}</p>
 {% else %}
   {% if not q.is_range %}
   <nav class="filters">
@@ -49,7 +49,7 @@
           <span class="sub">{{ f.room.description or "" }}</span>
         </span>
         <span class="until"><b>until {{ f.free_until.strftime("%H:%M") }}</b>
-          <span class="sub">{{ "then " ~ f.next_title[:28] if f.next_title else "rest of the day" }}</span></span>
+          <span class="sub">{{ "then " ~ f.next_title[:28] if f.next_title else "building closes" }}</span></span>
       </a></li>
     {% endfor %}
     </ul>
