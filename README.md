@@ -2,7 +2,7 @@
 
 Which rooms in buildings A, R and S on campus Rosenheim are free right now, and until when. Labs (rooms with "Labor" in their name) are left out.
 
-FreeRoom reads the public [TH Rosenheim sPlan](https://splan.th-rosenheim.de/splan/mobile). Once a night it saves every room's timetable into a small SQLite file. The web page uses that file to list free rooms instantly, and when you tap a room it asks sPlan again for just that room, so you see a live answer before you walk over.
+FreeRoom reads the public [TH Rosenheim sPlan](https://splan.th-rosenheim.de/splan/mobile). Every night (with a backup run before morning, and two more on weekdays to catch same-day changes) it saves every room's timetable into a small SQLite file. The web page uses that file to list free rooms instantly, and when you tap a room it asks sPlan again for just that room, so you see a live answer before you walk over.
 
 ## How it works
 
