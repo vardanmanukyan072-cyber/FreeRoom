@@ -1,8 +1,16 @@
 {% extends "base.html" %}
+{% macro star_button(room, starred) -%}
+<form class="star" method="post" action="{{ url_for('prefs') }}">
+  <input type="hidden" name="room" value="{{ room.id }}">
+  <input type="hidden" name="action" value="{{ 'unfav' if starred else 'fav' }}">
+  <input type="hidden" name="next" value="{{ request.full_path }}">
+  <button type="submit" class="{{ 'on' if starred }}" aria-label="{{ 'Remove ' ~ room.name ~ ' from favorites' if starred else 'Add ' ~ room.name ~ ' to favorites' }}" aria-pressed="{{ 'true' if starred else 'false' }}">{{ "★" if starred else "☆" }}</button>
+</form>
+{%- endmacro %}
 {% block body %}
 <header>
   <h1>Free rooms{% if q.building %} in {{ q.building }}{% endif %}</h1>
-  <p>{% if q.is_range %}{{ q.day.strftime("%A %d.%m.") }}, {{ q.start.strftime("%H:%M") }} to {{ "end of day" if q.end == q.day_end else q.end.strftime("%H:%M") }}{% else %}Now, {{ now.strftime("%A %H:%M") }}{% endif %}{% if refreshed_at %} · plan saved {{ refreshed_at[:16].replace("T", " ") }}{% endif %}</p>
+  <p>{% if q.is_range %}{{ q.label }}{% else %}Now, {{ now.strftime("%A %H:%M") }}{% endif %}{% if refreshed_at %} · plan saved {{ refreshed_at[:16].replace("T", " ") }}{% endif %}</p>
 </header>
 
 {% if buildings|length > 1 %}
@@ -15,17 +23,24 @@
 </nav>
 {% endif %}
 
+<nav class="filters minimum" aria-label="Free for at least">
+  <span class="sub">Free for at least</span>
+  {% for m, label in min_choices %}
+    <a href="{{ url_for('index', **dict(q.params, min=m)) }}" class="{{ 'on' if q.min_minutes == m }}">{{ label }}</a>
+  {% endfor %}
+</nav>
+
 <form class="range" method="get" action="{{ url_for('index') }}">
   <label>Day<input type="date" name="day" value="{{ q.day.isoformat() }}"{% if covered_from %} min="{{ covered_from }}"{% endif %}{% if covered_to %} max="{{ covered_to }}"{% endif %}></label>
   <label>From<input type="time" name="from" step="300" value="{{ q.start.strftime('%H:%M') if q.is_range }}" required></label>
-  <label>To<input type="time" name="to" step="300" value="{{ q.end.strftime('%H:%M') if q.is_range and q.end != q.day_end }}" placeholder="end of day"></label>
+  <label>To<input type="time" name="to" step="300" value="{{ q.end.strftime('%H:%M') if q.is_range and q.end != q.day_end and not q.open_end }}" placeholder="optional"></label>
   {% if q.building %}<input type="hidden" name="b" value="{{ q.building }}">{% endif %}
   {% if request.args.at %}<input type="hidden" name="at" value="{{ request.args.at }}">{% endif %}
   <div class="actions">
     <button type="submit">Find rooms</button>
     {% if q.is_range %}<a href="{{ url_for('index', b=q.building or None) }}">Back to now</a>{% endif %}
   </div>
-  <p class="sub">Leave "To" empty to mean the rest of the day.</p>
+  <p class="sub">{% if q.min_minutes %}Leave "To" empty to find rooms free for at least {{ duration(q.min_minutes) }} from "From".{% else %}Leave "To" empty to mean the rest of the day.{% endif %}</p>
 </form>
 
 {% if error %}
@@ -33,29 +48,60 @@
 {% elif closed %}
   <p class="note">The building is closed right now. Pick a time above to plan ahead.</p>
 {% else %}
-  {% if not q.is_range %}
-  <nav class="filters">
-    {% for m, label in [(0, "Any"), (30, "30+ min"), (60, "1+ h"), (90, "1.5+ h")] %}
-      <a href="{{ url_for('index', **dict(q.params, min=m)) }}" class="{{ 'on' if min_minutes == m }}">{{ label }}</a>
+  {% if favorites %}
+    <h2 class="section">Favorites</h2>
+    <ul class="list">
+    {% for f in favorites %}
+      <li class="row"><a class="card{{ ' busy' if not f.free }}" href="{{ url_for('room', room_id=f.room.id, **q.params) }}">
+        <span>
+          <span class="room">{{ f.room.name }}</span><br>
+          <span class="sub">{{ f.room.description or "" }}</span>
+        </span>
+        {% if f.free %}
+        <span class="until"><b>until {{ f.until.strftime("%H:%M") }}</b>
+          <span class="sub">{{ "then " ~ f.next_title[:28] if f.next_title else "rest of the day" }}</span></span>
+        {% else %}
+        <span class="until"><b class="bad">taken</b>
+          <span class="sub">{{ "free at " ~ f.again.strftime("%H:%M") if f.again else "for the rest of the day" }}</span></span>
+        {% endif %}
+      </a>{{ star_button(f.room, true) }}</li>
     {% endfor %}
-  </nav>
+    </ul>
+    <h2 class="section">Other rooms</h2>
   {% endif %}
   {% if rooms %}
     <ul class="list">
     {% for f in rooms %}
-      <li><a class="card" href="{{ url_for('room', room_id=f.room.id, **q.params) }}">
+      <li class="row"><a class="card" href="{{ url_for('room', room_id=f.room.id, **q.params) }}">
         <span>
           <span class="room">{{ f.room.name }}</span><br>
           <span class="sub">{{ f.room.description or "" }}</span>
         </span>
         <span class="until"><b>until {{ f.free_until.strftime("%H:%M") }}</b>
           <span class="sub">{{ "then " ~ f.next_title[:28] if f.next_title else "rest of the day" }}</span></span>
-      </a></li>
+      </a>{{ star_button(f.room, false) }}</li>
     {% endfor %}
     </ul>
-    <p class="sub">Tap a room to check it live in sPlan.</p>
+    <p class="sub">Tap a room to check it live in sPlan, or the star to keep it on top.</p>
   {% else %}
-    <p class="note">{% if q.is_range %}No room is free for that whole time. Try a shorter range.{% else %}No free room right now. Try again after the next break.{% endif %}</p>
+    <p class="note">{% if q.is_range %}No {{ "other " if favorites }}room is free for that whole time. Try a shorter range.{% elif q.min_minutes %}No {{ "other " if favorites }}room is free for {{ duration(q.min_minutes) }} or more. Try a shorter minimum.{% else %}No {{ "other " if favorites }}free room right now. Try again after the next break.{% endif %}</p>
   {% endif %}
+{% endif %}
+
+{% if hidden_rooms %}
+<details class="hidden-rooms">
+  <summary>{{ hidden_rooms|length }} hidden room{{ "s" if hidden_rooms|length != 1 }}</summary>
+  <ul class="list">
+  {% for r in hidden_rooms %}
+    <li class="row"><span class="card plain"><span><span class="room">{{ r.name }}</span><br><span class="sub">{{ r.description or "" }}</span></span></span>
+      <form method="post" action="{{ url_for('prefs') }}">
+        <input type="hidden" name="room" value="{{ r.id }}">
+        <input type="hidden" name="action" value="unhide">
+        <input type="hidden" name="next" value="{{ request.full_path }}">
+        <button type="submit" class="text">Show again</button>
+      </form></li>
+  {% endfor %}
+  </ul>
+</details>
 {% endif %}
 {% endblock %}

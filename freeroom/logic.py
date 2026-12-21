@@ -69,3 +69,16 @@ def free_rooms(rooms: list[Room], bookings: dict[int, list[Booking]], now: dtime
         result.append(FreeRoom(room, free_to, title))
     result.sort(key=lambda f: (-f.minutes_free, room_sort_key(f.room.name)))
     return result
+
+
+def free_again_at(bookings: list[Booking], now: dtime, day_end: dtime) -> dtime | None:
+    """When a busy room frees up, following back-to-back bookings. None if not again today."""
+    at = now
+    moved = True
+    while moved:
+        moved = False
+        for b in bookings:
+            if b.start <= at < b.end:
+                at = b.end
+                moved = True
+    return at if at < day_end else None

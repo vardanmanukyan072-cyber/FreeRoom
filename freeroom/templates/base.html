@@ -42,6 +42,22 @@
   .range .actions { grid-column: 1 / -1; display:flex; gap:12px; align-items:center; }
   .range button { font:inherit; font-weight:600; border:0; border-radius:999px; padding:10px 18px; min-height:44px; background:var(--ink); color:var(--bg); }
   .range .sub { grid-column: 1 / -1; margin:0; }
+  .row { display:flex; align-items:stretch; gap:8px; }
+  .row > .card { flex:1; min-width:0; }
+  .star button { font:inherit; font-size:1.4rem; line-height:1; width:48px; height:100%; min-height:56px; border-radius:14px; border:1px solid var(--line); background:var(--card); color:var(--muted); cursor:pointer; }
+  .star button.on { color:#e0a100; }
+  .card.busy .until b, .until b.bad { color: var(--bad); }
+  .card.plain:active { transform:none; }
+  .section { font-size:.8rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:18px 0 8px; }
+  .filters.minimum { align-items:center; }
+  .filters.minimum .sub { margin-right:2px; }
+  .room-actions { display:flex; gap:8px; flex-wrap:wrap; margin:0 0 14px; }
+  button.chip { font:inherit; font-size:.9rem; padding:8px 14px; min-height:40px; border-radius:999px; border:1px solid var(--line); background:var(--card); color:var(--ink); cursor:pointer; }
+  button.chip.on { background:var(--ink); color:var(--bg); border-color:var(--ink); }
+  button.text { font:inherit; font-size:.9rem; border:0; background:none; color:var(--ink); text-decoration:underline; padding:8px; min-height:44px; cursor:pointer; }
+  .hidden-rooms { margin-top:20px; }
+  .hidden-rooms summary { color:var(--muted); cursor:pointer; padding:8px 0; }
+  .hidden-rooms .row { align-items:center; }
   footer { margin-top: 24px; color: var(--muted); font-size: .8rem; }
 </style>
 </head>
