@@ -7,13 +7,29 @@
   <p>{{ room.description }}</p>
 </header>
 
-{% set when = q.day.strftime("%A %d.%m.") ~ ", " ~ q.start.strftime("%H:%M") ~ " to " ~ ("end of day" if q.end == q.day_end else q.end.strftime("%H:%M")) if q.is_range else "right now" %}
+<div class="room-actions">
+  <form method="post" action="{{ url_for('prefs') }}">
+    <input type="hidden" name="room" value="{{ room.id }}">
+    <input type="hidden" name="action" value="{{ 'unfav' if is_favorite else 'fav' }}">
+    <input type="hidden" name="next" value="{{ request.full_path }}">
+    <button type="submit" class="chip{{ ' on' if is_favorite }}" aria-pressed="{{ 'true' if is_favorite else 'false' }}">{{ "★ Favorite" if is_favorite else "☆ Add to favorites" }}</button>
+  </form>
+  <form method="post" action="{{ url_for('prefs') }}">
+    <input type="hidden" name="room" value="{{ room.id }}">
+    <input type="hidden" name="action" value="{{ 'unhide' if is_hidden else 'hide' }}">
+    <input type="hidden" name="next" value="{{ url_for('index', **q.params) if not is_hidden else request.full_path }}">
+    <button type="submit" class="chip">{{ "Show in the list again" if is_hidden else "Hide this room" }}</button>
+  </form>
+</div>
+{% if is_hidden %}<p class="sub">This room is hidden from your list.</p>{% endif %}
+
+{% set when = q.label %}
 {% if not error and hours is none %}
   <p><span class="pill bad">Building closed on {{ q.day.strftime("%A") }}</span></p>
 {% elif error %}
   <p class="note">Could not reach sPlan just now, so this room is not confirmed. Try again in a minute.</p>
 {% elif status %}
-  <p><span class="pill ok">Free {{ when }}{% if not q.is_range or status[0] != q.end %} · until {{ status[0].strftime("%H:%M") }}{% endif %}</span></p>
+  <p><span class="pill ok">Free {{ when }}{% if not q.is_range or q.open_end or status[0] != q.end %} · until {{ status[0].strftime("%H:%M") }}{% endif %}</span></p>
   <p class="sub">Checked live in sPlan at {{ now.strftime("%H:%M") }}.{% if status[1] is none %} The building closes at {{ hours[1].strftime("%H:%M") }}.{% endif %}</p>
 {% else %}
   <p><span class="pill bad">Not free {{ when }}</span></p>

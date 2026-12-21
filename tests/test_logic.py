@@ -1,6 +1,6 @@
 from datetime import date, time
 
-from freeroom.logic import free_between, free_rooms, free_until
+from freeroom.logic import free_again_at, free_between, free_rooms, free_until
 from freeroom.splan import Booking, Room
 
 D = date(2026, 12, 17)
@@ -74,6 +74,12 @@ def test_short_free_room_is_listed_after_a_long_one():
     bookings = {2: [b("15:30", "17:00")]}
     result = free_rooms(rooms, bookings, time(14, 50), OPEN)
     assert [(f.room.name, f.free_until) for f in result] == [("S0.01", END), ("S0.02", time(15, 30))]
+
+
+def test_free_again_follows_back_to_back_bookings():
+    items = [b("11:15", "12:45"), b("09:45", "11:15"), b("14:00", "15:00")]
+    assert free_again_at(items, time(10, 0), END) == time(12, 45)
+    assert free_again_at([b("20:00", "22:00")], time(21, 0), END) is None
 
 
 def test_rooms_close_with_their_building():

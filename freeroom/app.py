@@ -15,11 +15,11 @@ import time
 from datetime import date, datetime, time as dtime
 
 import requests
-from flask import Flask, abort, render_template, request
+from flask import Flask, abort, redirect, render_template, request
 
 from . import config, db, logic
 from .hours import opening_hours
-from .splan import SplanClient, SplanError, building_of, is_wanted
+from .splan import SplanClient, SplanError, building_of, is_wanted, room_sort_key
 
 log = logging.getLogger("freeroom.app")
 app = Flask(__name__)
@@ -64,6 +64,34 @@ def sync_database(force: bool = False) -> None:
         _sync_lock.release()
 
 
+# Favorites, hidden rooms and the "free for at least" choice live in cookies,
+# so every phone keeps its own and there are no accounts.
+FAV_COOKIE = "fr_fav"
+HIDE_COOKIE = "fr_hide"
+MIN_COOKIE = "fr_min"
+COOKIE_MAX_AGE = 2 * 365 * 24 * 3600
+MIN_CHOICES = [(0, "Any"), (30, "30 min"), (60, "1 h"), (90, "1.5 h"), (120, "2 h")]
+
+
+def _cookie_ids(name: str) -> set[int]:
+    return {int(p) for p in request.cookies.get(name, "").split(".") if p.isdigit()}
+
+
+def _set_cookie(resp, name: str, value: str) -> None:
+    resp.set_cookie(name, value, max_age=COOKIE_MAX_AGE, samesite="Lax", httponly=True)
+
+
+def _min_minutes() -> int:
+    """The "free for at least" choice: from the address if given, else remembered."""
+    raw = request.args.get("min")
+    if raw is None:
+        raw = request.cookies.get(MIN_COOKIE, "0")
+    try:
+        return max(0, min(int(raw), 24 * 60))
+    except ValueError:
+        return 0
+
+
 def _now() -> datetime:
     override = request.args.get("at")
     now = datetime.now(config.TZ)
@@ -87,6 +115,9 @@ class Query:
         self.is_range = False
         self.error: str | None = None
         self.building = (args.get("b") or "").strip().upper()   # "" = all buildings
+        self.min_minutes = _min_minutes()
+        # A range without "To" plus a minimum: free from start for at least that long.
+        self.open_end = False
         try:
             if args.get("day"):
                 self.day = date.fromisoformat(args["day"])
@@ -102,7 +133,13 @@ class Query:
             if args.get("from"):
                 self.start = _parse_hhmm(args["from"])
                 self.is_range = True
-                self.end = _parse_hhmm(args["to"]) if args.get("to") else self.day_end
+                if args.get("to"):
+                    self.end = _parse_hhmm(args["to"])
+                elif self.min_minutes:
+                    self.open_end = True
+                    self.end = _add_minutes(self.start, self.min_minutes, self.day_end)
+                else:
+                    self.end = self.day_end
             elif self.day != now.date():
                 # Another day without a start time: look at the whole day.
                 self.start = self.day_open or _parse_hhmm(config.DAY_START)
@@ -123,11 +160,23 @@ class Query:
         if self.is_range:
             out["day"] = self.day.isoformat()
             out["from"] = self.start.strftime("%H:%M")
-            if self.end and self.end != self.day_end:
+            if self.end and self.end != self.day_end and not self.open_end:
                 out["to"] = self.end.strftime("%H:%M")
         if request.args.get("at"):
             out["at"] = request.args["at"]
         return out
+
+    @property
+    def label(self) -> str:
+        """'right now' or 'Tuesday 22.12., 13:00 to 15:00' for headings."""
+        if not self.is_range:
+            return "right now"
+        day = self.day.strftime("%A %d.%m.")
+        start = self.start.strftime("%H:%M")
+        if self.open_end:
+            return f"{day}, from {start} for at least {_duration(self.min_minutes)}"
+        end = "end of day" if self.end == self.day_end else self.end.strftime("%H:%M")
+        return f"{day}, {start} to {end}"
 
     @property
     def buildings(self) -> list[str]:
@@ -150,6 +199,25 @@ class Query:
         return logic.free_until(bookings, self.start, opening[1])
 
 
+def _add_minutes(t: dtime, minutes: int, cap: dtime) -> dtime:
+    total = min(t.hour * 60 + t.minute + minutes, cap.hour * 60 + cap.minute)
+    return dtime(total // 60, total % 60)
+
+
+def _duration(minutes: int) -> str:
+    if minutes < 60:
+        return f"{minutes} min"
+    hours, rest = divmod(minutes, 60)
+    if not rest:
+        return f"{hours} h"
+    if rest == 30:
+        return f"{hours}.5 h"
+    return f"{hours} h {rest} min"
+
+
+app.jinja_env.globals["duration"] = _duration
+
+
 def _open_db():
     if not os.path.exists(config.DB_PATH):
         return None
@@ -169,33 +237,55 @@ def _maybe_sync():
 def index():
     now = _now()
     q = Query(request.args, now)
-    min_minutes = request.args.get("min", default=0, type=int)
-    ctx = dict(now=now, q=q, rooms=None, min_minutes=min_minutes, refreshed_at=None,
-               covered_from=None, covered_to=None, closed=False, buildings=[])
+    favs, hidden = _cookie_ids(FAV_COOKIE), _cookie_ids(HIDE_COOKIE)
+    ctx = dict(now=now, q=q, rooms=None, favorites=[], hidden_rooms=[], min_choices=MIN_CHOICES,
+               refreshed_at=None, covered_from=None, covered_to=None, closed=False, buildings=[])
     conn = _open_db()
     if conn is None:
-        return render_template("index.html", error="No timetable data yet. Run the nightly refresh first.", **ctx)
+        return _index_page(error="No timetable data yet. Run the nightly refresh first.", **ctx)
     try:
         ctx["covered_from"] = covered_from = db.get_meta(conn, "covered_from")
         ctx["covered_to"] = covered_to = db.get_meta(conn, "covered_to")
         ctx["refreshed_at"] = db.get_meta(conn, "refreshed_at")
         all_rooms = [r for r in db.rooms(conn) if is_wanted(r)]
         ctx["buildings"] = sorted({building_of(r.name) for r in all_rooms})
-        rooms = [r for r in all_rooms if not q.building or building_of(r.name) == q.building]
+        ctx["hidden_rooms"] = sorted((r for r in all_rooms if r.id in hidden), key=lambda r: room_sort_key(r.name))
+        rooms = [r for r in all_rooms if r.id not in hidden
+                 and (not q.building or building_of(r.name) == q.building)]
         if q.error:
-            return render_template("index.html", error=q.error, **ctx)
+            return _index_page(error=q.error, **ctx)
         day = q.day.isoformat()
         if not (covered_from and covered_to and covered_from <= day <= covered_to):
-            return render_template("index.html", error=_not_covered(covered_from, covered_to), **ctx)
-        if q.is_range:
-            free = logic.free_rooms(rooms, db.bookings_on(conn, q.day), q.start, q.hours_for, until=q.end)
-        else:
-            free = logic.free_rooms(rooms, db.bookings_on(conn, q.day), q.start, q.hours_for, min_minutes)
+            return _index_page(error=_not_covered(covered_from, covered_to), **ctx)
+        bookings = db.bookings_on(conn, q.day)
     finally:
         conn.close()
-    ctx["rooms"] = free
     ctx["closed"] = q.day_open is None or (not q.is_range and not q.is_open())
-    return render_template("index.html", error=None, **ctx)
+    others = [r for r in rooms if r.id not in favs]
+    ctx["rooms"] = logic.free_rooms(others, bookings, q.start, q.hours_for, q.min_minutes,
+                                    until=q.end if q.is_range else None)
+    if not ctx["closed"]:
+        ctx["favorites"] = [_favorite_status(r, bookings.get(r.id, []), q)
+                            for r in sorted((r for r in rooms if r.id in favs), key=lambda r: room_sort_key(r.name))]
+    return _index_page(error=None, **ctx)
+
+
+def _favorite_status(room, bookings: list, q: Query) -> dict:
+    opening = q.hours_for(room)
+    if opening is None or not opening[0] <= q.start < opening[1]:
+        opens = opening[0] if opening and q.start < opening[0] else None
+        return dict(room=room, free=False, closed=True, opens=opens)
+    found = q.check(bookings, room)
+    if found:
+        return dict(room=room, free=True, until=found[0], next_title=found[1])
+    return dict(room=room, free=False, again=logic.free_again_at(bookings, q.start, opening[1]))
+
+
+def _index_page(**ctx):
+    resp = app.make_response(render_template("index.html", **ctx))
+    if "min" in request.args:
+        _set_cookie(resp, MIN_COOKIE, str(ctx["q"].min_minutes))
+    return resp
 
 
 def _not_covered(covered_from: str | None, covered_to: str | None) -> str:
@@ -233,7 +323,9 @@ def room(room_id: int):
     q = Query(request.args, now)
     if q.error:
         abort(400)
-    ctx = dict(room=known[room_id], now=now, q=q, bookings=[], status=None, error=False, hours=None)
+    ctx = dict(room=known[room_id], now=now, q=q, bookings=[], status=None, error=False,
+               is_favorite=room_id in _cookie_ids(FAV_COOKIE), is_hidden=room_id in _cookie_ids(HIDE_COOKIE),
+               hours=None)
     try:
         items = live_bookings(room_id, q.day)
     except (SplanError, requests.RequestException) as exc:
@@ -241,6 +333,33 @@ def room(room_id: int):
         return render_template("room.html", **{**ctx, "error": True})
     return render_template("room.html", **{**ctx, "bookings": items, "status": q.check(items, known[room_id]),
                                             "hours": q.hours_for(known[room_id])})
+
+
+@app.post("/prefs")
+def prefs():
+    """Star, unstar, hide or show a room, then go back to the page the visitor was on."""
+    room_id = request.form.get("room", type=int)
+    action = request.form.get("action", "")
+    favs, hidden = _cookie_ids(FAV_COOKIE), _cookie_ids(HIDE_COOKIE)
+    if room_id is None or action not in {"fav", "unfav", "hide", "unhide"}:
+        abort(400)
+    if action == "fav":
+        favs.add(room_id)
+        hidden.discard(room_id)
+    elif action == "unfav":
+        favs.discard(room_id)
+    elif action == "hide":
+        hidden.add(room_id)
+        favs.discard(room_id)
+    else:
+        hidden.discard(room_id)
+    target = request.form.get("next", "")
+    if not target.startswith("/") or target.startswith("//") or "\\" in target:
+        target = "/"
+    resp = redirect(target, code=303)
+    _set_cookie(resp, FAV_COOKIE, ".".join(map(str, sorted(favs))))
+    _set_cookie(resp, HIDE_COOKIE, ".".join(map(str, sorted(hidden))))
+    return resp
 
 
 @app.get("/healthz")

@@ -110,6 +110,55 @@ def test_building_is_kept_in_range_search_links(client):
     assert "b=R" in page.split('class="card"')[1]
 
 
+def _cards(page):
+    return page.split('class="card')[1:]
+
+
+def test_minimum_filter_applies_and_is_remembered(client):
+    page = client.get("/?at=08:00&min=120").get_data(as_text=True)
+    assert ">S0.01<" not in page          # free 08:00-09:45 only
+    assert ">S0.02<" in page
+    page = client.get("/?at=08:00").get_data(as_text=True)   # cookie remembers 2 h
+    assert ">S0.01<" not in page
+    page = client.get("/?at=08:00&min=0").get_data(as_text=True)
+    assert ">S0.01<" in page
+
+
+def test_range_without_end_uses_minimum(client):
+    page = client.get("/?from=08:00&min=60").get_data(as_text=True)
+    assert ">S0.01<" in page and "for at least 1 h" in page
+    page = client.get("/?from=09:00&min=60").get_data(as_text=True)
+    assert ">S0.01<" not in page
+
+
+def test_favorites_come_first_with_status(client):
+    client.post("/prefs", data={"room": 1, "action": "fav", "next": "/"})
+    page = client.get("/?at=10:00").get_data(as_text=True)
+    assert "Favorites" in page
+    first = _cards(page)[0]
+    assert ">S0.01<" in first and "taken" in first and "free at 11:15" in first
+    page = client.get("/?at=08:00").get_data(as_text=True)
+    assert ">S0.01<" in _cards(page)[0] and "until 09:45" in _cards(page)[0]
+    assert page.count(">S0.01<") == 1
+
+
+def test_hidden_rooms_leave_the_list_and_can_come_back(client):
+    resp = client.post("/prefs", data={"room": 2, "action": "hide", "next": "/?at=10:00"})
+    assert resp.status_code == 303 and resp.headers["Location"].endswith("/?at=10:00")
+    page = client.get("/?at=10:00").get_data(as_text=True)
+    assert not any(">S0.02<" in c for c in _cards(page) if "plain" not in c)
+    assert "1 hidden room" in page
+    client.post("/prefs", data={"room": 2, "action": "unhide", "next": "/"})
+    page = client.get("/?at=10:00").get_data(as_text=True)
+    assert "hidden room" not in page and ">S0.02<" in page
+
+
+def test_prefs_rejects_outside_redirects(client):
+    resp = client.post("/prefs", data={"room": 2, "action": "fav", "next": "//evil.example"})
+    assert resp.headers["Location"] == "/"
+    assert client.post("/prefs", data={"room": 2, "action": "nope"}).status_code == 400
+
+
 def test_free_rooms_end_when_their_building_closes(week_client):
     page = week_client.get("/?day=2026-12-21&from=18:00").get_data(as_text=True)
     assert "until 23:00" in page and "until 20:30" in page and "until 21:30" in page
@@ -133,3 +182,10 @@ def test_room_page_shows_closing_time(week_client):
     assert "until 20:30" in page and "closes at 20:30" in page
     page = week_client.get("/room/2?day=2026-12-27&from=10:00").get_data(as_text=True)
     assert "Building closed on Sunday" in page
+
+
+def test_favorite_in_a_closed_building_says_so(week_client):
+    week_client.post("/prefs", data={"room": 2, "action": "fav", "next": "/"})
+    page = week_client.get("/?day=2026-12-26&from=10:00").get_data(as_text=True)
+    first = _cards(page)[0]
+    assert ">R0.02<" in first and "closed" in first and "building closed" in first

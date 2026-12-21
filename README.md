@@ -31,7 +31,11 @@ flask --app freeroom.app run          # open http://127.0.0.1:5000
 
 Use the Day / From / To form to find rooms free for a whole time range, for example 13:00 to 18:00. Leave "To" empty for the rest of the day.
 
-Add `?at=10:00` to the address to see what the page would show at another time today. `?min=60` shows only rooms free for at least an hour.
+Use "Free for at least" to skip short gaps, for example only rooms free for an hour or more. The page remembers that choice. With a "From" time and no "To", it then finds rooms free for at least that long from "From".
+
+Tap the star next to a room to make it a favorite. Favorites stay on top of the list and show whether they are free or taken, and when they free up. Open a room and tap "Hide this room" to drop rooms you can't use; hidden rooms are listed at the bottom with a "Show again" button. Favorites, hidden rooms and the minimum are kept in cookies on your phone, so there are no accounts.
+
+Add `?at=10:00` to the address to see what the page would show at another time today.
 
 Run the tests with `pytest`.
 
