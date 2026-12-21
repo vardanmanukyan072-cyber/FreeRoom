@@ -23,8 +23,31 @@ def client(tmp_path, monkeypatch):
     conn.close()
     monkeypatch.setattr(config, "DB_PATH", str(path))
     monkeypatch.setattr(config, "DB_URL", "")
+    # These tests run on whatever day it is, so open every building every day.
+    monkeypatch.setattr(config, "BUILDING_HOURS_SPEC", "")
     from freeroom.app import app
     return app.test_client()
+
+
+@pytest.fixture()
+def week_client(tmp_path, monkeypatch):
+    """The real opening hours, with a saved plan for the week of Mon 21.12.2026."""
+    path = tmp_path / "week.db"
+    conn = db.connect(str(path))
+    db.replace_all(
+        conn,
+        [Room(1, "A0.10", "Seminarraum"), Room(2, "R0.02", "Hörsaal"), Room(3, "S0.02", "Seminarraum")],
+        {},
+        datetime.now(config.TZ),
+    )
+    db.set_meta(conn, "covered_from", "2026-12-21")
+    db.set_meta(conn, "covered_to", "2026-12-27")
+    conn.close()
+    monkeypatch.setattr(config, "DB_PATH", str(path))
+    monkeypatch.setattr(config, "DB_URL", "")
+    import freeroom.app
+    monkeypatch.setattr(freeroom.app, "live_bookings", lambda room_id, day: [])
+    return freeroom.app.app.test_client()
 
 
 def test_index_lists_only_free_rooms(client):
@@ -85,3 +108,28 @@ def test_building_is_kept_in_range_search_links(client):
     page = client.get("/?b=R&from=12:00").get_data(as_text=True)
     assert 'name="b" value="R"' in page
     assert "b=R" in page.split('class="card"')[1]
+
+
+def test_free_rooms_end_when_their_building_closes(week_client):
+    page = week_client.get("/?day=2026-12-21&from=18:00").get_data(as_text=True)
+    assert "until 23:00" in page and "until 20:30" in page and "until 21:30" in page
+    assert "until 22:00" not in page
+    assert "building closes" in page
+
+
+def test_saturday_leaves_out_building_r(week_client):
+    page = week_client.get("/?day=2026-12-26&from=10:00").get_data(as_text=True)
+    assert ">A0.10<" in page and ">S0.02<" in page and ">R0.02<" not in page
+    assert "until 17:00" in page
+
+
+def test_sunday_is_closed(week_client):
+    page = week_client.get("/?day=2026-12-27&from=10:00").get_data(as_text=True)
+    assert "closed all day on Sunday" in page
+
+
+def test_room_page_shows_closing_time(week_client):
+    page = week_client.get("/room/2?day=2026-12-21&from=18:00").get_data(as_text=True)
+    assert "until 20:30" in page and "closes at 20:30" in page
+    page = week_client.get("/room/2?day=2026-12-27&from=10:00").get_data(as_text=True)
+    assert "Building closed on Sunday" in page

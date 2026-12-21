@@ -36,8 +36,16 @@ DB_SYNC_SECONDS = int(os.environ.get("DB_SYNC_SECONDS", "600"))
 # How long a live check of one room is trusted before we ask sPlan again.
 LIVE_CACHE_SECONDS = int(os.environ.get("LIVE_CACHE_SECONDS", "300"))
 
-# Building opening hours; a room is never reported free past closing time.
+# Building opening hours during the lecture period, as published on
+# https://www.th-rosenheim.de/die-hochschule/standorte/campus-rosenheim
+# Format: <building>=<Mon-Fri opens-closes>[/<Saturday opens-closes>],...
+# Sundays are closed. A room is never reported free outside these hours.
+BUILDING_HOURS_SPEC = os.environ.get(
+    "BUILDING_HOURS", "A=07:00-23:00/07:00-17:00,R=07:00-20:30,S=07:00-21:30/07:00-17:00"
+)
+# Hours for buildings that have no entry above (every day).
 DAY_START = os.environ.get("DAY_START", "07:30")
 DAY_END = os.environ.get("DAY_END", "22:00")
 
 TZ = ZoneInfo("Europe/Berlin")
+

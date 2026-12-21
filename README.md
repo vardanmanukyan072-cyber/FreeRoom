@@ -39,6 +39,8 @@ Run the tests with `pytest`.
 
 All settings live in `freeroom/config.py` and can be changed with environment variables, for example `BUILDINGS=A,B,R,S` to add a building, `EXCLUDE_WORDS=labor,praktikum` to hide more kinds of rooms, or `REQUEST_DELAY=2` to be even gentler with sPlan.
 
+Rooms are only listed while their building is open, using the lecture-period hours from the [campus page](https://www.th-rosenheim.de/die-hochschule/standorte/campus-rosenheim): A Mon–Fri 07:00–23:00 and Sat 07:00–17:00, R Mon–Fri 07:00–20:30, S Mon–Fri 07:00–21:30 and Sat 07:00–17:00, closed on Sundays. Change them with `BUILDING_HOURS`, for example `BUILDING_HOURS=A=07:00-23:00/07:00-17:00,R=07:00-20:30`.
+
 ## Hosting (free)
 
 1. The **Nightly timetable refresh** workflow in the Actions tab publishes `freeroom.db` to the `data` branch. Run it once by hand with "Run workflow" after merging.

@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import time as dtime
 
+from .hours import Opening
 from .splan import Booking, Room, room_sort_key
 
 
@@ -12,7 +14,7 @@ from .splan import Booking, Room, room_sort_key
 class FreeRoom:
     room: Room
     free_until: dtime          # next booking start, or closing time
-    next_title: str | None     # what starts at free_until (None = nothing today)
+    next_title: str | None     # what starts at free_until (None = the building closes)
 
     @property
     def minutes_free(self) -> int:
@@ -51,16 +53,25 @@ def free_between(bookings: list[Booking], start: dtime, end: dtime,
 
 
 def free_rooms(rooms: list[Room], bookings: dict[int, list[Booking]], now: dtime,
-               day_end: dtime, min_minutes: int = 0, until: dtime | None = None) -> list[FreeRoom]:
-    """Rooms free from `now` (through `until`, if given), longest free time first."""
+               hours: Callable[[Room], Opening | None], min_minutes: int = 0,
+               until: dtime | None = None) -> list[FreeRoom]:
+    """Rooms free from `now` (through `until`, if given), longest free time first.
+
+    `hours` says when a room's building is open; rooms in a building that is
+    closed at `now` are left out, and no room is free past its closing time.
+    """
     now_minutes = now.hour * 60 + now.minute
     result = []
     for room in rooms:
+        opening = hours(room)
+        if opening is None or now < opening[0]:
+            continue
+        closes = opening[1]
         items = bookings.get(room.id, [])
         if until is None:
-            found = free_until(items, now, day_end)
+            found = free_until(items, now, closes)
         else:
-            found = free_between(items, now, until, day_end)
+            found = free_between(items, now, until, closes)
         if found is None:
             continue
         free_to, title = found
