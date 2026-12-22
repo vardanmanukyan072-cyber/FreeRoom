@@ -14,13 +14,43 @@
 </header>
 
 {% if buildings|length > 1 %}
-<nav class="filters buildings" aria-label="Building">
-  {% set base = q.params %}
-  <a href="{{ url_for('index', **dict(base, b=None)) }}" class="{{ 'on' if not q.building }}">All</a>
-  {% for b in buildings %}
+{% set base = q.params %}
+<section class="campus">
+  <div class="map">
+    {# The list in the corner has the same links with proper names, so the picture is hidden from screen readers. #}
+    <svg viewBox="{{ campus.VIEW|join(' ') }}" aria-hidden="true">
+      <image href="{{ url_for('static', filename='campus.jpg') }}" x="{{ campus.VIEW[0] }}" y="{{ campus.VIEW[1] }}" width="{{ campus.VIEW[2] }}" height="{{ campus.VIEW[3] }}"/>
+      <polygon class="corner" points="{{ campus.svg_points(campus.CORNER) }}"/>
+      {% for b, (x, y) in campus.OTHER_LABELS.items() if b not in buildings %}
+      <g class="other"><circle cx="{{ x }}" cy="{{ y }}" r="22"/><text x="{{ x }}" y="{{ y }}" dy=".35em">{{ b }}</text></g>
+      {% endfor %}
+      {% for b in buildings if b in campus.OUTLINES %}
+      {% set x, y = campus.LABELS[b] %}
+      <a href="{{ url_for('index', **dict(base, b=b)) }}" tabindex="-1" class="building{{ ' on' if q.building == b }}{{ ' off' if q.building and q.building != b }}" style="--c:{{ campus.COLORS[b] }}">
+        <polygon class="hit" points="{{ campus.svg_points(campus.OUTLINES[b]) }}"/>
+        <polygon class="shape" points="{{ campus.svg_points(campus.OUTLINES[b]) }}"/>
+        <circle cx="{{ x }}" cy="{{ y }}" r="42"/><text x="{{ x }}" y="{{ y }}" dy=".35em">{{ b }}</text>
+      </a>
+      {% endfor %}
+    </svg>
+    <nav aria-label="Building">
+      <p>Tap a building</p>
+      {% for b in buildings if b in campus.OUTLINES %}
+      <a href="{{ url_for('index', **dict(base, b=b)) }}"{% if q.building == b %} aria-current="true"{% endif %} aria-label="Building {{ b }}{% if b in free_counts %}, {{ 'closed' if free_counts[b] is none else free_counts[b] ~ ' free' }}{% endif %}">
+        <span class="dot" style="--c:{{ campus.COLORS[b] }}">{{ b }}</span>
+        {% if b in free_counts %}<span>{{ "closed" if free_counts[b] is none else free_counts[b] ~ " free" }}</span>{% endif %}
+      </a>
+      {% endfor %}
+      <a href="{{ url_for('index', **dict(base, b=None)) }}"{% if not q.building %} aria-current="true"{% endif %}>Show all</a>
+    </nav>
+  </div>
+  {% for b in buildings if b not in campus.OUTLINES %}
+  {% if loop.first %}<nav class="filters" aria-label="Buildings that are not on the map">{% endif %}
     <a href="{{ url_for('index', **dict(base, b=b)) }}" class="{{ 'on' if q.building == b }}">Building {{ b }}</a>
+  {% if loop.last %}</nav>{% endif %}
   {% endfor %}
-</nav>
+  <p class="credit">Photo: <a href="https://geodaten.bayern.de/opengeodata/">Bayerische Vermessungsverwaltung</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, edited</p>
+</section>
 {% endif %}
 
 <nav class="filters minimum" aria-label="Free for at least">

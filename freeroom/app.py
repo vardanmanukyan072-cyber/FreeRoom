@@ -17,12 +17,13 @@ from datetime import date, datetime, time as dtime
 import requests
 from flask import Flask, abort, redirect, render_template, request
 
-from . import config, db, logic
+from . import campus_map, config, db, logic
 from .hours import opening_hours
 from .splan import SplanClient, SplanError, building_of, is_wanted, room_sort_key
 
 log = logging.getLogger("freeroom.app")
 app = Flask(__name__)
+app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 7 * 24 * 3600   # phones keep the map photo for a week
 
 _splan = SplanClient()
 _splan_lock = threading.Lock()          # one sPlan request at a time
@@ -216,6 +217,7 @@ def _duration(minutes: int) -> str:
 
 
 app.jinja_env.globals["duration"] = _duration
+app.jinja_env.globals["campus"] = campus_map
 
 
 def _open_db():
@@ -239,7 +241,8 @@ def index():
     q = Query(request.args, now)
     favs, hidden = _cookie_ids(FAV_COOKIE), _cookie_ids(HIDE_COOKIE)
     ctx = dict(now=now, q=q, rooms=None, favorites=[], hidden_rooms=[], min_choices=MIN_CHOICES,
-               refreshed_at=None, covered_from=None, covered_to=None, closed=False, buildings=[])
+               refreshed_at=None, covered_from=None, covered_to=None, closed=False, buildings=[],
+               free_counts={})
     conn = _open_db()
     if conn is None:
         return _index_page(error="No timetable data yet. Run the nightly refresh first.", **ctx)
@@ -250,8 +253,8 @@ def index():
         all_rooms = [r for r in db.rooms(conn) if is_wanted(r)]
         ctx["buildings"] = sorted({building_of(r.name) for r in all_rooms})
         ctx["hidden_rooms"] = sorted((r for r in all_rooms if r.id in hidden), key=lambda r: room_sort_key(r.name))
-        rooms = [r for r in all_rooms if r.id not in hidden
-                 and (not q.building or building_of(r.name) == q.building)]
+        visible = [r for r in all_rooms if r.id not in hidden]
+        rooms = [r for r in visible if not q.building or building_of(r.name) == q.building]
         if q.error:
             return _index_page(error=q.error, **ctx)
         day = q.day.isoformat()
@@ -261,13 +264,26 @@ def index():
     finally:
         conn.close()
     ctx["closed"] = q.day_open is None or (not q.is_range and not q.is_open())
-    others = [r for r in rooms if r.id not in favs]
-    ctx["rooms"] = logic.free_rooms(others, bookings, q.start, q.hours_for, q.min_minutes,
-                                    until=q.end if q.is_range else None)
+    ctx["free_counts"] = {b: _free_count(b, visible, bookings, q) for b in ctx["buildings"]}
+    ctx["rooms"] = _free_rooms([r for r in rooms if r.id not in favs], bookings, q)
     if not ctx["closed"]:
         ctx["favorites"] = [_favorite_status(r, bookings.get(r.id, []), q)
                             for r in sorted((r for r in rooms if r.id in favs), key=lambda r: room_sort_key(r.name))]
     return _index_page(error=None, **ctx)
+
+
+def _free_rooms(rooms: list, bookings: dict, q: Query) -> list:
+    return logic.free_rooms(rooms, bookings, q.start, q.hours_for, q.min_minutes,
+                            until=q.end if q.is_range else None)
+
+
+def _free_count(building: str, rooms: list, bookings: dict, q: Query) -> int | None:
+    """Free rooms the visitor finds after tapping `building` on the map. None = closed."""
+    # The end of the day depends on the building, so ask the question its link asks.
+    there = Query({**q.params, "b": building}, q.now)
+    if not there.is_open():
+        return None
+    return len(_free_rooms([r for r in rooms if building_of(r.name) == building], bookings, there))
 
 
 def _favorite_status(room, bookings: list, q: Query) -> dict:

@@ -58,6 +58,29 @@
   .hidden-rooms { margin-top:20px; }
   .hidden-rooms summary { color:var(--muted); cursor:pointer; padding:8px 0; }
   .hidden-rooms .row { align-items:center; }
+  .campus { margin:0 0 14px; }
+  .map { position:relative; border:1px solid var(--line); border-radius:14px; overflow:hidden; background:var(--card); }
+  .map svg { display:block; width:100%; height:auto; }
+  .map text { font-weight:700; text-anchor:middle; fill:#fff; }
+  .map .corner { fill:var(--card); }
+  .map .other circle { fill:#6b7280; }
+  .map .other text { font-size:26px; font-weight:600; }
+  .map .building { cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  .map .hit { fill:transparent; stroke:transparent; stroke-width:36; pointer-events:all; }
+  .map .shape { fill:var(--c); fill-opacity:.4; stroke:var(--c); stroke-width:6; stroke-linejoin:round; }
+  .map .building circle { fill:var(--c); stroke:#fff; stroke-width:6; }
+  .map .building text { font-size:54px; }
+  .map .building.on .shape { fill-opacity:.65; stroke:#fff; stroke-width:9; }
+  .map .building.off .shape { fill-opacity:.12; stroke-opacity:.6; }
+  .map .building.off circle, .map .building.off text { opacity:.75; }
+  @media (hover: hover) { .map .building:hover .shape { fill-opacity:.65; } }
+  .map nav { position:absolute; top:3%; right:3%; width:44%; height:38%; display:flex; flex-direction:column; gap:2px; font-size:.9rem; }
+  .map nav p { margin:0 0 0 6px; font-weight:700; }
+  .map nav a { flex:1; max-height:44px; min-height:24px; display:flex; align-items:center; gap:8px; padding:0 6px; border-radius:10px; text-decoration:none; font-variant-numeric:tabular-nums; }
+  .map nav a[aria-current] { background:var(--bg); box-shadow:inset 0 0 0 1px var(--line); font-weight:700; }
+  .map .dot { width:22px; height:22px; border-radius:50%; background:var(--c); color:#fff; font-size:.8rem; font-weight:700; display:grid; place-items:center; flex-shrink:0; }
+  .campus .filters { margin:10px 0 0; }
+  .credit { margin:4px 2px 0; color:var(--muted); font-size:.7rem; }
   footer { margin-top: 24px; color: var(--muted); font-size: .8rem; }
 </style>
 </head>
