@@ -31,9 +31,9 @@ flask --app freeroom.app run          # open http://127.0.0.1:5000
 
 Tap a building on the campus map to see only its rooms, and "Show all" to go back. The number next to each building is how many of its rooms are free at the chosen time.
 
-Use the Day / From / To form to find rooms free for a whole time range, for example 13:00 to 18:00. Leave "To" empty for the rest of the day.
+Use the Day / From / To form to find rooms free for a whole time range, for example 13:00 to 18:00. An empty "From" means now, or opening time on another day. An empty "To" means the rest of the day.
 
-Use "Free for at least" to skip short gaps, for example only rooms free for an hour or more. The page remembers that choice. With a "From" time and no "To", it then finds rooms free for at least that long from "From".
+Use the "30+ min" to "2+ h" buttons to skip short gaps, for example only rooms free for an hour or more. The page remembers that choice. With no "To", it then finds rooms free for at least that long from "From".
 
 Tap the star next to a room to make it a favorite. Favorites stay on top of the list and show whether they are free or taken, and when they free up. Open a room and tap "Hide this room" to drop rooms you can't use; hidden rooms are listed at the bottom with a "Show again" button. Favorites, hidden rooms and the minimum are kept in cookies on your phone, so there are no accounts.
 
@@ -49,7 +49,7 @@ Rooms are only listed while their building is open, using the lecture-period hou
 
 ## Campus map
 
-The photo is `freeroom/static/campus.webp`, cropped and dimmed from the DOP20 aerial photo by the [Bayerische Vermessungsverwaltung](https://geodaten.bayern.de/opengeodata/) (CC BY 4.0, so the credit line under the map has to stay). The clickable outlines, labels and colors are in `freeroom/campus_map.py`. A building without an outline there gets a plain button under the map.
+The photo is `freeroom/static/campus.webp`, cropped and dimmed from the DOP20 aerial photo by the [Bayerische Vermessungsverwaltung](https://geodaten.bayern.de/opengeodata/) (CC BY 4.0, so the credit line at the bottom of the page has to stay). The clickable outlines, labels and colors are in `freeroom/campus_map.py`. A building without an outline there gets a plain button under the map.
 
 `freeroom/static/campus.js` fetches the page of each building in the background, so a tap on the map switches the list at once instead of loading a new page. Without JavaScript the same links load normally.
 

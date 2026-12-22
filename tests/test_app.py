@@ -237,3 +237,48 @@ def test_building_without_an_outline_still_gets_a_button(client, monkeypatch):
     monkeypatch.setattr(freeroom.app, "is_wanted", lambda room: True)
     page = client.get("/?at=10:00&b=B").get_data(as_text=True)
     assert ">Building B</a>" in page and ">B0.01<" in page
+
+
+def _field(page, name):
+    return page.split(f'name="{name}"')[1].split("</label>")[0]
+
+
+def test_empty_times_mean_now(client):
+    page = client.get("/?at=10:00&day=&from=&to=").get_data(as_text=True)
+    assert "Now, " in page and ">S0.02<" in page and ">S0.01<" not in page
+    assert ">now<" in _field(page, "from") and ">till end<" in _field(page, "to")
+    assert 'value=""' in _field(page, "from")
+
+
+def test_only_an_end_time_searches_from_now(client):
+    page = client.get("/?at=08:00&from=&to=12:00").get_data(as_text=True)
+    assert "08:00 to 12:00" in page
+    assert ">S0.02<" in page and ">S0.01<" not in page
+    assert 'value=""' in _field(page, "from") and 'value="12:00"' in _field(page, "to")
+
+
+def test_another_day_without_times_starts_at_opening(week_client):
+    page = week_client.get("/?day=2026-12-26&from=&to=").get_data(as_text=True)
+    assert "07:00 to end of day" in page
+    assert ">from opening<" in _field(page, "from") and 'value=""' in _field(page, "from")
+    assert "from=" not in _cards(page)[0].split('"')[2]     # links keep the field empty too
+    page = week_client.get("/?day=2026-12-26&from=&to=09:00").get_data(as_text=True)
+    assert "07:00 to 09:00" in page
+
+
+def test_minimum_shows_in_the_empty_end_field(client):
+    page = client.get("/?at=08:00&min=60").get_data(as_text=True)
+    assert ">for 1+ h<" in _field(page, "to")
+    assert "Free for at least</span>" not in page and ">30+ min</a>" in page
+
+
+@pytest.mark.parametrize("query", ["from=abc", "from=10:00&to=abc"])
+def test_broken_time_shows_error(client, query):
+    resp = client.get("/?" + query)
+    assert resp.status_code == 200 and "look right" in resp.get_data(as_text=True)
+
+
+def test_photo_credit_is_in_the_footer(client):
+    page = client.get("/?at=10:00").get_data(as_text=True)
+    assert "CC BY 4.0" in page.split("<footer>")[1]
+    assert "CC BY 4.0" not in page.split("<footer>")[0]

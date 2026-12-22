@@ -36,13 +36,24 @@
   tr:first-child td { border-top: 0; }
   td.t { white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--muted); }
   tr.now td { background: var(--badbg); }
-  .range { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 14px; margin:0 0 14px; display:grid; grid-template-columns: 1fr 1fr; gap:10px; }
-  .range label { display:flex; flex-direction:column; gap:4px; font-size:.8rem; color:var(--muted); }
+  .range { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 14px; margin:0 0 14px; display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:10px; }
+  .range label { position:relative; min-width:0; display:flex; flex-direction:column; gap:4px; font-size:.8rem; color:var(--muted); }
   .range label:first-child { grid-column: 1 / -1; }
-  .range input { font:inherit; color:var(--ink); background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:8px 10px; min-height:44px; width:100%; }
+  /* iOS gives date and time fields their own width, which only goes away without the native look.
+     Text under 16px would make it zoom in on tap. */
+  .range input { color-scheme:light dark; -webkit-appearance:none; appearance:none; display:block; margin:0; min-width:0; max-width:100%; font:inherit; font-size:1rem; line-height:26px; text-align:left; color:var(--ink); background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:8px 10px; height:44px; width:100%; }
+  .range input::-webkit-date-and-time-value { margin:0; min-height:26px; text-align:left; }
+  .range .hint { display:none; position:absolute; left:11px; right:11px; bottom:0; font-size:1rem; line-height:44px; color:var(--muted); opacity:.75; white-space:nowrap; pointer-events:none; }
+  .js .time.empty .hint { display:block; }
+  .js .time.empty input { color:transparent; }
+  .js .time.empty input::-webkit-calendar-picker-indicator { color:var(--ink); }
+  /* With a keyboard, the field has to show what is being typed. */
+  @media (hover: hover) and (pointer: fine) {
+    .js .time.empty:focus-within .hint { display:none; }
+    .js .time.empty input:focus { color:var(--ink); }
+  }
   .range .actions { grid-column: 1 / -1; display:flex; gap:12px; align-items:center; }
   .range button { font:inherit; font-weight:600; border:0; border-radius:999px; padding:10px 18px; min-height:44px; background:var(--ink); color:var(--bg); }
-  .range .sub { grid-column: 1 / -1; margin:0; }
   .row { display:flex; align-items:stretch; gap:8px; }
   .row > .card { flex:1; min-width:0; }
   .star button { font:inherit; font-size:1.4rem; line-height:1; width:48px; height:100%; min-height:56px; border-radius:14px; border:1px solid var(--line); background:var(--card); color:var(--muted); cursor:pointer; }
@@ -50,8 +61,10 @@
   .card.busy .until { color: var(--bad); }
   .card.plain:active { transform:none; }
   .section { font-size:.8rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:18px 0 8px; }
-  .filters.minimum { align-items:center; }
-  .filters.minimum .sub { margin-right:2px; }
+  /* All the choices stay in one row, down to the narrowest phones. */
+  .filters.minimum { flex-wrap:nowrap; }
+  .filters.minimum a { white-space:nowrap; text-align:center; }
+  @media (max-width: 480px) { .filters.minimum { gap:6px; } .filters.minimum a { flex:1 0 auto; padding:8px 6px; } }
   .room-actions { display:flex; gap:8px; flex-wrap:wrap; margin:0 0 14px; }
   button.chip { font:inherit; font-size:.9rem; padding:8px 14px; min-height:40px; border-radius:999px; border:1px solid var(--line); background:var(--card); color:var(--ink); cursor:pointer; }
   button.chip.on { background:var(--ink); color:var(--bg); border-color:var(--ink); }
@@ -83,12 +96,11 @@
   /* Small phones: the corner has no room for the heading and all the buildings. */
   @media (max-width: 480px) { .map nav { top:2%; height:40%; } .map nav p { display:none; } }
   .campus .filters { margin:10px 0 0; }
-  .credit { margin:4px 2px 0; color:var(--muted); font-size:.7rem; }
   footer { margin-top: 24px; color: var(--muted); font-size: .8rem; }
 </style>
 </head>
 <body><main>
 {% block body %}{% endblock %}
-<footer>Data from the public TH Rosenheim sPlan. Always double check before you settle in.</footer>
+<footer>Data from the public TH Rosenheim sPlan. Always double check before you settle in.{% block credit %}{% endblock %}</footer>
 </main>{% block scripts %}{% endblock %}</body>
 </html>
