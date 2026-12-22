@@ -1,7 +1,7 @@
-"""Shapes for the clickable campus map, drawn on top of static/campus.jpg.
+"""Shapes for the clickable campus map, drawn on top of static/campus.webp.
 
 All points are pixels in the original aerial photo; VIEW is the part of it that
-campus.jpg shows (left, top, width, height). Building names come from the
+campus.webp shows (left, top, width, height). Building names come from the
 university's campus plan. To put another building on the map, add its outline,
 label and color here.
 """

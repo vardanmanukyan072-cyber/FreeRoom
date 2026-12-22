@@ -205,8 +205,11 @@ def test_map_links_each_building_and_shows_free_rooms(client):
     assert "Bayerische Vermessungsverwaltung" in page and "CC BY 4.0" in page
 
 
-def test_map_photo_is_served(client):
-    assert client.get("/static/campus.jpg").status_code == 200
+def test_map_photo_and_script_are_served(client):
+    assert client.get("/static/campus.webp").status_code == 200
+    page = client.get("/?at=10:00").get_data(as_text=True)
+    script = page.split('<script src="')[1].split('"')[0]
+    assert client.get(script).status_code == 200
 
 
 def test_map_counts_favorites_but_not_hidden_rooms(client):
