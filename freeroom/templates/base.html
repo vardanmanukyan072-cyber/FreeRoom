@@ -65,9 +65,9 @@
   .map .corner { fill:var(--card); }
   .map .other circle { fill:#6b7280; }
   .map .other text { font-size:26px; font-weight:600; }
-  .map .building { cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  .map .building { cursor:pointer; -webkit-tap-highlight-color:transparent; outline:none; }
   .map .hit { fill:transparent; stroke:transparent; stroke-width:36; pointer-events:all; }
-  .map .shape { fill:var(--c); fill-opacity:.4; stroke:var(--c); stroke-width:6; stroke-linejoin:round; }
+  .map .shape { fill:var(--c); fill-opacity:.4; stroke:var(--c); stroke-width:6; stroke-linejoin:round; transition:fill-opacity .15s, stroke .15s; }
   .map .building circle { fill:var(--c); stroke:#fff; stroke-width:6; }
   .map .building text { font-size:54px; }
   .map .building.on .shape { fill-opacity:.65; stroke:#fff; stroke-width:9; }
@@ -87,5 +87,5 @@
 <body><main>
 {% block body %}{% endblock %}
 <footer>Data from the public TH Rosenheim sPlan. Always double check before you settle in.</footer>
-</main></body>
+</main>{% block scripts %}{% endblock %}</body>
 </html>

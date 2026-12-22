@@ -19,7 +19,7 @@
   <div class="map">
     {# The list in the corner has the same links with proper names, so the picture is hidden from screen readers. #}
     <svg viewBox="{{ campus.VIEW|join(' ') }}" aria-hidden="true">
-      <image href="{{ url_for('static', filename='campus.jpg') }}" x="{{ campus.VIEW[0] }}" y="{{ campus.VIEW[1] }}" width="{{ campus.VIEW[2] }}" height="{{ campus.VIEW[3] }}"/>
+      <image href="{{ url_for('static', filename='campus.webp') }}" x="{{ campus.VIEW[0] }}" y="{{ campus.VIEW[1] }}" width="{{ campus.VIEW[2] }}" height="{{ campus.VIEW[3] }}"/>
       <polygon class="corner" points="{{ campus.svg_points(campus.CORNER) }}"/>
       {% for b, (x, y) in campus.OTHER_LABELS.items() if b not in buildings %}
       <g class="other"><circle cx="{{ x }}" cy="{{ y }}" r="22"/><text x="{{ x }}" y="{{ y }}" dy=".35em">{{ b }}</text></g>
@@ -138,3 +138,4 @@
 </details>
 {% endif %}
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='campus.js', v=1) }}" defer></script>{% endblock %}
