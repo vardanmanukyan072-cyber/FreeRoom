@@ -79,6 +79,8 @@
   .map nav a { flex:1; max-height:44px; min-height:24px; display:flex; align-items:center; gap:8px; padding:0 6px; border-radius:10px; text-decoration:none; font-variant-numeric:tabular-nums; }
   .map nav a[aria-current] { background:var(--bg); box-shadow:inset 0 0 0 1px var(--line); font-weight:700; }
   .map .dot { width:22px; height:22px; border-radius:50%; background:var(--c); color:#fff; font-size:.8rem; font-weight:700; display:grid; place-items:center; flex-shrink:0; }
+  /* Small phones: the corner has no room for the heading and all the buildings. */
+  @media (max-width: 480px) { .map nav { top:2%; height:40%; } .map nav p { display:none; } }
   .campus .filters { margin:10px 0 0; }
   .credit { margin:4px 2px 0; color:var(--muted); font-size:.7rem; }
   footer { margin-top: 24px; color: var(--muted); font-size: .8rem; }

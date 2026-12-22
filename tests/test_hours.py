@@ -18,6 +18,8 @@ def test_parse_weekday_and_saturday():
 def test_default_hours_match_the_published_ones():
     assert opening_hours("A", MONDAY) == (time(7, 0), time(23, 0))
     assert opening_hours("R", MONDAY) == (time(7, 0), time(20, 30))
+    assert opening_hours("E", MONDAY) == (time(7, 0), time(21, 0))
+    assert opening_hours("E", SATURDAY) is None
     assert opening_hours("S", MONDAY) == (time(7, 0), time(21, 30))
     assert opening_hours("S", SATURDAY) == (time(7, 0), time(17, 0))
     assert opening_hours("R", SATURDAY) is None
