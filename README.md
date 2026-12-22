@@ -29,6 +29,8 @@ python -m freeroom.refresh            # takes about 3 minutes, writes freeroom.d
 flask --app freeroom.app run          # open http://127.0.0.1:5000
 ```
 
+Tap a building on the campus map to see only its rooms, and "Show all" to go back. The number next to each building is how many of its rooms are free at the chosen time.
+
 Use the Day / From / To form to find rooms free for a whole time range, for example 13:00 to 18:00. Leave "To" empty for the rest of the day.
 
 Use "Free for at least" to skip short gaps, for example only rooms free for an hour or more. The page remembers that choice. With a "From" time and no "To", it then finds rooms free for at least that long from "From".
@@ -44,6 +46,10 @@ Run the tests with `pytest`.
 All settings live in `freeroom/config.py` and can be changed with environment variables, for example `BUILDINGS=A,B,R,S` to add a building, `EXCLUDE_WORDS=labor,praktikum` to hide more kinds of rooms, or `REQUEST_DELAY=2` to be even gentler with sPlan.
 
 Rooms are only listed while their building is open, using the lecture-period hours from the [campus page](https://www.th-rosenheim.de/die-hochschule/standorte/campus-rosenheim): A Mon–Fri 07:00–23:00 and Sat 07:00–17:00, R Mon–Fri 07:00–20:30, S Mon–Fri 07:00–21:30 and Sat 07:00–17:00, closed on Sundays. Change them with `BUILDING_HOURS`, for example `BUILDING_HOURS=A=07:00-23:00/07:00-17:00,R=07:00-20:30`.
+
+## Campus map
+
+The photo is `freeroom/static/campus.jpg`, cropped and dimmed from the DOP20 aerial photo by the [Bayerische Vermessungsverwaltung](https://geodaten.bayern.de/opengeodata/) (CC BY 4.0, so the credit line under the map has to stay). The clickable outlines, labels and colors are in `freeroom/campus_map.py`. A building without an outline there gets a plain button under the map.
 
 ## Hosting (free)
 

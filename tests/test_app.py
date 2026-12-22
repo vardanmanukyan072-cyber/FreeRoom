@@ -99,7 +99,7 @@ def test_labs_are_hidden(client):
 def test_building_picker_filters_rooms(client):
     page = client.get("/?at=10:00&b=R").get_data(as_text=True)
     assert ">R0.02<" in page and ">S0.02<" not in page
-    assert "Building S" in page and "Building R" in page
+    assert 'aria-label="Building S' in page and 'aria-label="Building R' in page
     page = client.get("/?at=10:00").get_data(as_text=True)
     assert ">R0.02<" in page and ">S0.02<" in page
 
@@ -189,3 +189,48 @@ def test_favorite_in_a_closed_building_says_so(week_client):
     page = week_client.get("/?day=2026-12-26&from=10:00").get_data(as_text=True)
     first = _cards(page)[0]
     assert ">R0.02<" in first and "closed" in first and "building closed" in first
+
+
+def _count(page, building):
+    return page.split(f'aria-label="Building {building}, ')[1].split('"')[0]
+
+
+def test_map_links_each_building_and_shows_free_rooms(client):
+    page = client.get("/?at=10:00").get_data(as_text=True)
+    svg = page.split("<svg")[1].split("</svg>")[0]
+    assert "b=R" in svg and "b=S" in svg
+    assert "b=A" not in svg                 # no rooms saved for A in this plan
+    assert _count(page, "S") == "1 free"    # S0.01 is taken, S0.12 is a lab
+    assert _count(page, "R") == "1 free"
+    assert "Bayerische Vermessungsverwaltung" in page and "CC BY 4.0" in page
+
+
+def test_map_photo_is_served(client):
+    assert client.get("/static/campus.jpg").status_code == 200
+
+
+def test_map_counts_favorites_but_not_hidden_rooms(client):
+    client.post("/prefs", data={"room": 2, "action": "fav", "next": "/"})
+    assert _count(client.get("/?at=10:00").get_data(as_text=True), "S") == "1 free"
+    client.post("/prefs", data={"room": 2, "action": "hide", "next": "/"})
+    assert _count(client.get("/?at=10:00").get_data(as_text=True), "S") == "0 free"
+
+
+def test_map_counts_stay_the_same_when_a_building_is_selected(week_client):
+    # R closes at 20:30, so at 21:00 only A and S have rooms, whichever building is in view.
+    for b in ("", "&b=A", "&b=S"):
+        page = week_client.get("/?day=2026-12-21&from=21:00" + b).get_data(as_text=True)
+        assert _count(page, "A") == "1 free"
+        assert _count(page, "R") == "closed"
+        assert _count(page, "S") == "1 free"
+
+
+def test_building_without_an_outline_still_gets_a_button(client, monkeypatch):
+    conn = db.connect(config.DB_PATH)
+    with conn:
+        conn.execute("INSERT INTO rooms(id, name) VALUES (9, 'B0.01')")
+    conn.close()
+    import freeroom.app
+    monkeypatch.setattr(freeroom.app, "is_wanted", lambda room: True)
+    page = client.get("/?at=10:00&b=B").get_data(as_text=True)
+    assert ">Building B</a>" in page and ">B0.01<" in page
