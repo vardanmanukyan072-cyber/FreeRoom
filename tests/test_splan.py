@@ -37,4 +37,8 @@ def test_wanted_rooms_skip_labs_and_other_buildings():
     assert not is_wanted(Room(4, "S0.12", "Labor für Werkstoffprüfung"))
     assert not is_wanted(Room(5, "A0.06a", "Forschungslabor"))
     assert not is_wanted(Room(6, "B0.01", "Seminarraum"))
+    assert is_wanted(Room(7, "E0.01", "Hörsaal"))
+    assert not is_wanted(Room(8, "E-1.04", "project lab (Weber, linke Seite)"))
+    assert not is_wanted(Room(9, "E-1.09", "SensLab"))
+    assert not is_wanted(Room(10, "E-1.12", "product lab"))
     assert room_sort_key("S0.9") < room_sort_key("S0.12")

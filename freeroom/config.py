@@ -13,10 +13,16 @@ SPLAN_PU = int(os.environ.get("SPLAN_PU", "0") or 0)
 SPLAN_LOC = int(os.environ.get("SPLAN_LOC", "3"))
 
 # Buildings we care about (the letters room names start with), comma separated.
-BUILDINGS = [b.strip().upper() for b in os.environ.get("BUILDINGS", "A,R,S").split(",") if b.strip()]
+BUILDINGS = [b.strip().upper() for b in os.environ.get("BUILDINGS", "A,E,R,S").split(",") if b.strip()]
 # Rooms whose name or description contains one of these words are skipped
-# (case-insensitive). "labor" drops labs such as "Labor für Werkstoffprüfung".
-EXCLUDE_WORDS = [w.strip().lower() for w in os.environ.get("EXCLUDE_WORDS", "labor").split(",") if w.strip()]
+# (case-insensitive). "labor" drops labs such as "Labor für Werkstoffprüfung";
+# building E also has labs with English names. E1.13 has no description in sPlan
+# and is never booked, so we can't tell what it is and don't call it free.
+EXCLUDE_WORDS = [
+    w.strip().lower()
+    for w in os.environ.get("EXCLUDE_WORDS", "labor,project lab,product lab,senslab,e1.13").split(",")
+    if w.strip()
+]
 
 # Seconds to wait between two requests to sPlan, so we stay polite.
 REQUEST_DELAY = float(os.environ.get("REQUEST_DELAY", "1.5"))
@@ -41,7 +47,8 @@ LIVE_CACHE_SECONDS = int(os.environ.get("LIVE_CACHE_SECONDS", "300"))
 # Format: <building>=<Mon-Fri opens-closes>[/<Saturday opens-closes>],...
 # Sundays are closed. A room is never reported free outside these hours.
 BUILDING_HOURS_SPEC = os.environ.get(
-    "BUILDING_HOURS", "A=07:00-23:00/07:00-17:00,R=07:00-20:30,S=07:00-21:30/07:00-17:00"
+    "BUILDING_HOURS",
+    "A=07:00-23:00/07:00-17:00,E=07:00-21:00,R=07:00-20:30,S=07:00-21:30/07:00-17:00",
 )
 # Hours for buildings that have no entry above (every day).
 DAY_START = os.environ.get("DAY_START", "07:30")
