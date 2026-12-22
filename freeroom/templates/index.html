@@ -54,28 +54,32 @@
     <a href="{{ url_for('index', **dict(base, b=b)) }}" class="{{ 'on' if q.building == b }}">Building {{ b }}</a>
   {% if loop.last %}</nav>{% endif %}
   {% endfor %}
-  <p class="credit">Photo: <a href="https://geodaten.bayern.de/opengeodata/">Bayerische Vermessungsverwaltung</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, edited</p>
 </section>
 {% endif %}
 
 <nav class="filters minimum" aria-label="Free for at least">
-  <span class="sub">Free for at least</span>
-  {% for m, label in min_choices %}
-    <a href="{{ url_for('index', **dict(q.params, min=m)) }}" class="{{ 'on' if q.min_minutes == m }}">{{ label }}</a>
+  {% for m in min_choices %}
+    <a href="{{ url_for('index', **dict(q.params, min=m)) }}" class="{{ 'on' if q.min_minutes == m }}">{{ at_least(m) }}</a>
   {% endfor %}
 </nav>
 
-<form class="range" method="get" action="{{ url_for('index') }}">
+{# An empty time field shows a faint hint instead of the browser's dashes; form.js hides it once a time is set. #}
+<form class="range" method="get" action="{{ url_for('index') }}" data-today="{{ now.date().isoformat() }}">
   <label>Day<input type="date" name="day" value="{{ q.day.isoformat() }}"{% if covered_from %} min="{{ covered_from }}"{% endif %}{% if covered_to %} max="{{ covered_to }}"{% endif %}></label>
-  <label>From<input type="time" name="from" step="300" value="{{ q.start.strftime('%H:%M') if q.is_range }}" required></label>
-  <label>To<input type="time" name="to" step="300" value="{{ q.end.strftime('%H:%M') if q.is_range and q.end != q.day_end and not q.open_end }}" placeholder="optional"></label>
+  <label class="time{{ ' empty' if not q.typed_from }}">From
+    <input type="time" name="from" step="300" value="{{ q.typed_from.strftime('%H:%M') if q.typed_from }}">
+    <span class="hint" data-today="now" data-other="from opening">{{ "now" if q.is_today else "from opening" }}</span>
+  </label>
+  <label class="time{{ ' empty' if not q.typed_to }}">To
+    <input type="time" name="to" step="300" value="{{ q.typed_to.strftime('%H:%M') if q.typed_to }}">
+    <span class="hint">{{ "for " ~ at_least(q.min_minutes) if q.min_minutes else "till end" }}</span>
+  </label>
   {% if q.building %}<input type="hidden" name="b" value="{{ q.building }}">{% endif %}
   {% if request.args.at %}<input type="hidden" name="at" value="{{ request.args.at }}">{% endif %}
   <div class="actions">
     <button type="submit">Find rooms</button>
     {% if q.is_range %}<a href="{{ url_for('index', b=q.building or None) }}">Back to now</a>{% endif %}
   </div>
-  <p class="sub">{% if q.min_minutes %}Leave "To" empty to find rooms free for at least {{ duration(q.min_minutes) }} from "From".{% else %}Leave "To" empty to mean the rest of the day.{% endif %}</p>
 </form>
 
 {% if error %}
@@ -131,4 +135,6 @@
 </details>
 {% endif %}
 {% endblock %}
-{% block scripts %}<script src="{{ url_for('static', filename='campus.js', v=1) }}" defer></script>{% endblock %}
+{% block credit %}{% if buildings|length > 1 %}<br>Photo: <a href="https://geodaten.bayern.de/opengeodata/">Bayerische Vermessungsverwaltung</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, edited{% endif %}{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='form.js', v=1) }}"></script>
+<script src="{{ url_for('static', filename='campus.js', v=1) }}" defer></script>{% endblock %}

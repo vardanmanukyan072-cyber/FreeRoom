@@ -71,7 +71,7 @@ FAV_COOKIE = "fr_fav"
 HIDE_COOKIE = "fr_hide"
 MIN_COOKIE = "fr_min"
 COOKIE_MAX_AGE = 2 * 365 * 24 * 3600
-MIN_CHOICES = [(0, "Any"), (30, "30 min"), (60, "1 h"), (90, "1.5 h"), (120, "2 h")]
+MIN_CHOICES = [0, 30, 60, 90, 120]
 
 
 def _cookie_ids(name: str) -> set[int]:
@@ -114,6 +114,9 @@ class Query:
         self.start = now.time().replace(second=0, microsecond=0)
         self.end: dtime | None = None   # None = "from start, as long as possible"
         self.is_range = False
+        # Only what the visitor typed; an empty field stays empty in the form and in links.
+        self.typed_from: dtime | None = None
+        self.typed_to: dtime | None = None
         self.error: str | None = None
         self.building = (args.get("b") or "").strip().upper()   # "" = all buildings
         self.min_minutes = _min_minutes()
@@ -132,25 +135,33 @@ class Query:
         self.day_end = max((o[1] for o in openings), default=_parse_hhmm(config.DAY_END))
         try:
             if args.get("from"):
-                self.start = _parse_hhmm(args["from"])
-                self.is_range = True
-                if args.get("to"):
-                    self.end = _parse_hhmm(args["to"])
-                elif self.min_minutes:
-                    self.open_end = True
-                    self.end = _add_minutes(self.start, self.min_minutes, self.day_end)
-                else:
-                    self.end = self.day_end
-            elif self.day != now.date():
-                # Another day without a start time: look at the whole day.
-                self.start = self.day_open or _parse_hhmm(config.DAY_START)
-                self.end = self.day_end
-                self.is_range = True
+                self.typed_from = _parse_hhmm(args["from"])
+            if args.get("to"):
+                self.typed_to = _parse_hhmm(args["to"])
         except ValueError:
             self.error = "That date or time doesn't look right."
             return
-        if self.is_range and self.end <= self.start:
+        # An empty "From" means now, or opening time on another day.
+        if self.typed_from:
+            self.start = self.typed_from
+        elif not self.is_today:
+            self.start = self.day_open or _parse_hhmm(config.DAY_START)
+        self.is_range = bool(self.typed_from or self.typed_to or not self.is_today)
+        if not self.is_range:
+            return
+        if self.typed_to:
+            self.end = self.typed_to
+        elif self.min_minutes:
+            self.open_end = True
+            self.end = _add_minutes(self.start, self.min_minutes, self.day_end)
+        else:
+            self.end = self.day_end
+        if self.end <= self.start:
             self.error = "The end time has to be after the start time."
+
+    @property
+    def is_today(self) -> bool:
+        return self.day == self.now.date()
 
     @property
     def params(self) -> dict:
@@ -160,9 +171,10 @@ class Query:
             out["b"] = self.building
         if self.is_range:
             out["day"] = self.day.isoformat()
-            out["from"] = self.start.strftime("%H:%M")
-            if self.end and self.end != self.day_end and not self.open_end:
-                out["to"] = self.end.strftime("%H:%M")
+            if self.typed_from:
+                out["from"] = self.typed_from.strftime("%H:%M")
+            if self.typed_to:
+                out["to"] = self.typed_to.strftime("%H:%M")
         if request.args.get("at"):
             out["at"] = request.args["at"]
         return out
@@ -216,7 +228,13 @@ def _duration(minutes: int) -> str:
     return f"{hours} h {rest} min"
 
 
+def _at_least(minutes: int) -> str:
+    """'30+ min', '1+ h' for the filter buttons."""
+    return _duration(minutes).replace(" ", "+ ", 1) if minutes else "Any"
+
+
 app.jinja_env.globals["duration"] = _duration
+app.jinja_env.globals["at_least"] = _at_least
 app.jinja_env.globals["campus"] = campus_map
 
 
