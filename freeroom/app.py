@@ -318,6 +318,8 @@ def _favorite_status(room, bookings: list, q: Query) -> dict:
 
 def _index_page(**ctx):
     resp = app.make_response(render_template("index.html", **ctx))
+    # Back from a room page must show its new star, not a stored copy of the list.
+    resp.headers["Cache-Control"] = "no-store"
     if "min" in request.args:
         _set_cookie(resp, MIN_COOKIE, str(ctx["q"].min_minutes))
     return resp

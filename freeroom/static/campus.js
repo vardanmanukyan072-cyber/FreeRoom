@@ -82,6 +82,8 @@
     const link = event.target.closest(LINKS);
     if (link) load(address(link));
   });
+  // A starred or hidden room changes every view, so forget the fetched ones.
+  document.addEventListener("prefs-changed", () => pages.clear());
   addEventListener("popstate", () => show(location.href, { push: false }));
 
   new Set([...main.querySelectorAll(LINKS)].map(address)).forEach((url) => load(url));

@@ -102,5 +102,6 @@
 <body><main>
 {% block body %}{% endblock %}
 <footer>Data from the public TH Rosenheim sPlan. Always double check before you settle in.{% block credit %}{% endblock %}</footer>
-</main>{% block scripts %}{% endblock %}</body>
+</main>{% block scripts %}{% endblock %}
+<script src="{{ url_for('static', filename='prefs.js', v=1) }}" defer></script></body>
 </html>

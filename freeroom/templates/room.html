@@ -7,6 +7,7 @@
   <p>{{ room.description }}</p>
 </header>
 
+<div id="actions">
 <div class="room-actions">
   <form method="post" action="{{ url_for('prefs') }}">
     <input type="hidden" name="room" value="{{ room.id }}">
@@ -22,6 +23,7 @@
   </form>
 </div>
 {% if is_hidden %}<p class="sub">This room is hidden from your list.</p>{% endif %}
+</div>
 
 {# room.js swaps this block for the live one. #}
 <div id="plan"{% if source == "saved" %} data-live="{{ live_url }}"{% endif %}>
