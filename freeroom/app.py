@@ -17,7 +17,7 @@ from datetime import date, datetime, time as dtime
 import requests
 from flask import Flask, abort, redirect, render_template, request, url_for
 
-from . import campus_map, config, db, logic
+from . import campus_map, config, db, keepawake, logic
 from .hours import opening_hours
 from .splan import SplanClient, SplanError, building_of, is_wanted, room_sort_key
 
@@ -31,6 +31,7 @@ _live_cache: dict[tuple[int, date], tuple[float, list]] = {}
 _sync_lock = threading.Lock()
 _last_sync = 0.0
 _etag: str | None = None
+keepawake.start()
 
 
 def _parse_hhmm(value: str) -> dtime:

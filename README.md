@@ -58,7 +58,7 @@ The photo is `freeroom/static/campus.webp`, cropped and dimmed from the DOP20 ae
 1. The **Nightly timetable refresh** workflow in the Actions tab publishes `freeroom.db` to the `data` branch. Run it once by hand with "Run workflow" after merging.
 2. On [Render](https://render.com), create a new Blueprint from this repository. `render.yaml` sets up a free web service that checks the `data` branch for a newer database every 10 minutes.
 
-The free Render tier sleeps after 15 minutes without visitors, so the first visit after a break takes about 30 seconds.
+The free Render tier sleeps after 15 minutes without visitors, and waking it takes about 30 seconds. To avoid that, the app requests its own `/healthz` every 10 minutes (`freeroom/keepawake.py`; `KEEP_AWAKE_SECONDS=0` turns it off). Running all month uses up to 744 of the workspace's 750 free hours, so a second free service in the same Render workspace would run out.
 
 ## Ideas for later
 
