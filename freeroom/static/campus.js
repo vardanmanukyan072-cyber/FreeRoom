@@ -33,26 +33,22 @@
     return html;
   };
 
-  // The map itself stays on the page and only changes its highlight, so the photo
-  // never flickers. Everything around it is replaced.
+  // The map photo stays on the page and only changes its highlight, so it never
+  // flickers. Everything around it is replaced.
   const swap = (html) => {
     const next = new DOMParser().parseFromString(html, "text/html");
     const nextMain = next.querySelector("main");
-    const campus = main.querySelector(".campus");
-    const nextCampus = nextMain.querySelector(".campus");
-    const parts = [...campus.querySelectorAll(".building, nav")];
-    const nextParts = nextCampus ? [...nextCampus.querySelectorAll(".building, nav")] : [];
-    if (parts.length !== nextParts.length) throw new Error("The map has changed");
+    const map = main.querySelector(".map svg");
+    const nextMap = nextMain.querySelector(".map svg");
+    const parts = [...map.querySelectorAll(".building")];
+    const nextParts = nextMap ? [...nextMap.querySelectorAll(".building")] : [];
+    if (!nextMap || parts.length !== nextParts.length) throw new Error("The map has changed");
     parts.forEach((part, i) => {
-      if (part.matches("nav")) return part.replaceWith(nextParts[i]);
       part.setAttribute("class", nextParts[i].getAttribute("class"));
       part.setAttribute("href", nextParts[i].getAttribute("href"));
     });
-    [...main.childNodes].forEach((node) => node !== campus && node.remove());
-    const around = [...nextMain.childNodes];
-    const at = around.indexOf(nextCampus);
-    campus.before(...around.slice(0, at));
-    campus.after(...around.slice(at + 1));
+    nextMap.replaceWith(map);
+    main.replaceChildren(...nextMain.childNodes);
     document.title = next.title;
   };
 

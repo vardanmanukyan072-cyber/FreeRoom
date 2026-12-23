@@ -96,6 +96,17 @@
   /* Small phones: the corner has no room for the heading and all the buildings. */
   @media (max-width: 480px) { .map nav { top:2%; height:40%; } .map nav p { display:none; } }
   .campus .filters { margin:10px 0 0; }
+  /* Computers: the map and the search on the left, the room list on the right. */
+  @media (min-width: 900px) {
+    main:has(.layout) { max-width: 1160px; padding: 16px 24px; }
+    .layout { display:grid; grid-template-columns: minmax(0, 480px) minmax(0, 1fr); gap:24px; align-items:start; }
+    /* Stays in view while the list scrolls; on a low window it scrolls by itself. */
+    .side { position:sticky; top:0; max-height:100vh; overflow-y:auto; padding:8px 0; scrollbar-width:thin; }
+    .results { padding:8px 0; min-width:0; }
+    .results > :first-child { margin-top:0; }
+    .results .range { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .results .range label:first-child { grid-column: auto; }
+  }
   footer { margin-top: 24px; color: var(--muted); font-size: .8rem; }
 </style>
 </head>

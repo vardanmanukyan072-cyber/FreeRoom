@@ -18,6 +18,9 @@
   <p>{% if q.is_range %}{{ q.label }}{% else %}Now, {{ now.strftime("%A %H:%M") }}{% endif %}{% if refreshed_at %} · plan saved {{ refreshed_at[:16].replace("T", " ") }}{% endif %}</p>
 </header>
 
+{# On wide screens .side stays on the left while .results scrolls past on the right. #}
+<div class="layout">
+<div class="side">
 {% if buildings|length > 1 %}
 {% set base = q.params %}
 <section class="campus">
@@ -56,7 +59,9 @@
   {% endfor %}
 </section>
 {% endif %}
+</div>
 
+<div class="results">
 <nav class="filters minimum" aria-label="Free for at least">
   {% for m in min_choices %}
     <a href="{{ url_for('index', **dict(q.params, min=m)) }}" class="{{ 'on' if q.min_minutes == m }}">{{ at_least(m) }}</a>
@@ -134,7 +139,9 @@
   </ul>
 </details>
 {% endif %}
+</div>
+</div>
 {% endblock %}
 {% block credit %}{% if buildings|length > 1 %}<br>Photo: <a href="https://geodaten.bayern.de/opengeodata/">Bayerische Vermessungsverwaltung</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, edited{% endif %}{% endblock %}
 {% block scripts %}<script src="{{ url_for('static', filename='form.js', v=1) }}"></script>
-<script src="{{ url_for('static', filename='campus.js', v=2) }}" defer></script>{% endblock %}
+<script src="{{ url_for('static', filename='campus.js', v=3) }}" defer></script>{% endblock %}
