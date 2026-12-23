@@ -1,15 +1,15 @@
-// Switches buildings and times without loading a new page. The server still renders every
-// view: this fetches the pages behind the building links ahead of time and swaps
-// in their content. If anything goes wrong, the link simply loads normally.
+// Moves between views without loading a new page: buildings, times, rooms and
+// back. The server still renders every view; this fetches it and swaps in its
+// content. If anything goes wrong, the link simply loads normally.
 (() => {
   const BUILDINGS = ".map a, .campus .filters a, .filters.buildings a";
   // The time buttons and "Back to now". Never fetched ahead: asking for a minimum
   // makes the server remember it.
   const TIMES = ".filters.minimum a, .range a";
-  const LINKS = `${BUILDINGS}, ${TIMES}`;
+  const ROOMS = "a.card";
+  const LINKS = `${BUILDINGS}, ${TIMES}, ${ROOMS}, a.back`;
   const FRESH_MS = 60 * 1000; // "free right now" goes stale, so don't keep pages long
   const main = document.querySelector("main");
-  if (!main.querySelector(".map")) return;
 
   const pages = new Map(); // page -> { at, html: Promise<string> }
   let wanted = 0; // the latest switch wins if someone taps quickly
@@ -37,26 +37,27 @@
     return html;
   };
 
-  // The map photo stays on the page and only changes its highlight, so it never
-  // flickers. Everything around it is replaced.
+  // A map that is already on screen stays and only changes its highlight, so the
+  // photo never flickers. Everything around it is replaced.
   const swap = (html) => {
     const next = new DOMParser().parseFromString(html, "text/html");
     const nextMain = next.querySelector("main");
     const map = main.querySelector(".map svg");
     const nextMap = nextMain.querySelector(".map svg");
-    const parts = [...map.querySelectorAll(".building")];
-    const nextParts = nextMap ? [...nextMap.querySelectorAll(".building")] : [];
-    if (!nextMap || parts.length !== nextParts.length) throw new Error("The map has changed");
-    parts.forEach((part, i) => {
-      part.setAttribute("class", nextParts[i].getAttribute("class"));
-      part.setAttribute("href", nextParts[i].getAttribute("href"));
-    });
-    nextMap.replaceWith(map);
+    if (map && nextMap) {
+      const nextParts = nextMap.querySelectorAll(".building");
+      map.querySelectorAll(".building").forEach((part, i) => {
+        part.setAttribute("class", nextParts[i].getAttribute("class"));
+        part.setAttribute("href", nextParts[i].getAttribute("href"));
+      });
+      nextMap.replaceWith(map);
+    }
     main.replaceChildren(...nextMain.childNodes);
     document.title = next.title;
   };
 
-  const show = async (url, { push }) => {
+  // `scroll` is where to end up; leave it out to stay put.
+  const show = async (url, { push, scroll, state = {} }) => {
     const turn = ++wanted;
     // A new minimum changes every view, so forget the fetched ones.
     const remembers = new URL(url).searchParams.has("min");
@@ -65,9 +66,11 @@
       const html = await load(url);
       if (turn !== wanted) return;
       const focused = [...main.querySelectorAll(".map nav a")].indexOf(document.activeElement);
+      if (push) history.replaceState({ ...history.state, y: scrollY }, "");
       if (remembers) pages.clear();
       swap(html);
-      if (push) history.pushState(null, "", url);
+      if (push) history.pushState(state, "", url);
+      if (scroll !== undefined) window.scrollTo(0, scroll);
       if (focused >= 0) main.querySelectorAll(".map nav a")[focused]?.focus({ preventScroll: true });
     } catch {
       if (turn === wanted) push ? location.assign(url) : location.reload();
@@ -79,11 +82,18 @@
     if (!link || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     const url = address(link);
+    // "← all rooms" goes back to the list we came from, at the same spot.
+    if (link.matches("a.back") && history.state?.fromList) return history.back();
+    const push = url !== location.href;
+    if (link.matches(ROOMS)) {
+      link.classList.add("loading");
+      return show(url, { push, scroll: 0, state: { fromList: true } });
+    }
     // Highlight the tapped time at once; the list follows.
     if (link.matches(".filters.minimum a")) {
       link.parentElement.querySelectorAll("a").forEach((a) => a.classList.toggle("on", a === link));
     }
-    show(url, { push: url !== location.href });
+    show(url, { push, scroll: link.matches("a.back") ? 0 : undefined });
   });
   // "Find rooms" shows its result in place too.
   main.addEventListener("submit", (event) => {
@@ -95,14 +105,15 @@
     pages.delete(keyOf(url.href));
     show(url.href, { push: url.href !== location.href });
   });
-  // Refresh a stale page as soon as the visitor heads for a building.
+  // Fetch a building or a room as soon as the visitor heads for it.
   main.addEventListener("pointerover", (event) => {
-    const link = event.target.closest(BUILDINGS);
+    const link = event.target.closest(`${BUILDINGS}, ${ROOMS}`);
     if (link) load(address(link));
   });
   // A starred or hidden room changes every view, so forget the fetched ones.
   document.addEventListener("prefs-changed", () => pages.clear());
-  addEventListener("popstate", () => show(location.href, { push: false }));
+  history.scrollRestoration = "manual";
+  addEventListener("popstate", () => show(location.href, { push: false, scroll: history.state?.y ?? 0 }));
 
   new Set([...main.querySelectorAll(BUILDINGS)].map(address)).forEach((url) => load(url));
 })();

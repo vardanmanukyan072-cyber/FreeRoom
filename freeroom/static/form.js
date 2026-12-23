@@ -1,5 +1,5 @@
 // Shows "now" and "till end" in the time fields while they are empty.
-// campus.js replaces the form when the building changes, so listen on the document.
+// nav.js replaces the form when the view changes, so listen on the document.
 (() => {
   const sync = () => {
     const form = document.querySelector(".range");

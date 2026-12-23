@@ -2,7 +2,7 @@
 {% block title %}{{ room.name }} · FreeRoom{% endblock %}
 {% block body %}
 <header>
-  <p><a href="{{ url_for('index', **q.params) }}">← all rooms</a></p>
+  <p><a class="back" href="{{ url_for('index', **q.params) }}">← all rooms</a></p>
   <h1>{{ room.name }}</h1>
   <p>{{ short_description(room.description, room.name) }}</p>
 </header>
@@ -82,4 +82,3 @@
 {% endif %}
 </div>
 {% endblock %}
-{% block scripts %}<script src="{{ url_for('static', filename='room.js', v=2) }}" defer></script>{% endblock %}
