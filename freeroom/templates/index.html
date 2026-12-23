@@ -7,17 +7,26 @@
   <button type="submit" class="{{ 'on' if starred }}" aria-label="{{ 'Remove ' ~ room.name ~ ' from favorites' if starred else 'Add ' ~ room.name ~ ' to favorites' }}" aria-pressed="{{ 'true' if starred else 'false' }}">{{ "★" if starred else "☆" }}</button>
 </form>
 {%- endmacro %}
-{% macro card_text(room, status, next) -%}
-<span class="top"><span class="room">{{ room.name }}</span><b class="until">{{ status }}</b></span>
-        <span class="sub line">{{ room.description or "" }}</span>
-        <span class="sub line">{{ next }}</span>
+{% macro who(room) -%}
+{% set kind = short_description(room.description, room.name) %}<span class="who"><span class="room">{{ room.name }}</span>{% if kind %}<span class="sub">{{ kind }}</span>{% endif %}</span>
+{%- endmacro %}
+{% macro state(main, detail, tone="") -%}
+<span class="state {{ tone }}"><b>{{ main }}</b><span class="sub">{{ detail }}</span></span>
+{%- endmacro %}
+{% macro free_state(start, until, next_title) -%}
+{{ state(free_for(start, until, next_title), "until " ~ until.strftime("%H:%M"), "soon" if minutes(start, until) <= 30 else "") }}
 {%- endmacro %}
 {% block body %}
+{% set found = (rooms or [])|length + favorites|selectattr("free")|list|length %}
 <header>
-  <h1>Free rooms{% if q.building %} in {{ q.building }}{% endif %}</h1>
+  <h1>{% if rooms is none or closed %}Free rooms{% else %}{{ found }} free room{{ "s" if found != 1 }}{% endif %}{% if q.building %} in {{ q.building }}{% endif %}</h1>
   <p>{% if q.is_range %}{{ q.label }}{% else %}Now, {{ now.strftime("%A %H:%M") }}{% endif %}{% if refreshed_at %} · plan saved {{ refreshed_at[:16].replace("T", " ") }}{% endif %}</p>
 </header>
 
+{# On phones the rooms come first and the map and the time form open on demand.
+   On wide screens .side stays on the left while .results scrolls past on the right. #}
+<div class="layout{{ ' ranged' if q.is_range }}">
+<div class="side">
 {% if buildings|length > 1 %}
 {% set base = q.params %}
 <section class="campus">
@@ -56,12 +65,28 @@
   {% endfor %}
 </section>
 {% endif %}
+</div>
 
+<div class="results">
+{% if buildings|length > 1 %}
+<nav class="filters buildings" aria-label="Choose a building">
+  {% set counted = free_counts.values()|reject("none")|list %}
+  <a href="{{ url_for('index', **dict(q.params, b=None)) }}" class="{{ 'on' if not q.building }}">All{% if counted %} {{ counted|sum }}{% endif %}</a>
+  {% for b in buildings %}
+  <a href="{{ url_for('index', **dict(q.params, b=b)) }}" class="{{ 'on' if q.building == b }}" aria-label="Building {{ b }}{% if b in free_counts %}: {{ 'closed' if free_counts[b] is none else free_counts[b] ~ ' free' }}{% endif %}"><span class="dot" style="--c:{{ campus.COLORS.get(b, '#6b7280') }}">{{ b }}</span>{% if b in free_counts %}{{ "–" if free_counts[b] is none else free_counts[b] }}{% endif %}</a>
+  {% endfor %}
+</nav>
+{% endif %}
 <nav class="filters minimum" aria-label="Free for at least">
   {% for m in min_choices %}
     <a href="{{ url_for('index', **dict(q.params, min=m)) }}" class="{{ 'on' if q.min_minutes == m }}">{{ at_least(m) }}</a>
   {% endfor %}
 </nav>
+
+<div class="tools">
+  {% if buildings|length > 1 %}<button type="button" data-toggle="show-map" aria-expanded="false">Show map</button>{% endif %}
+  {% if not q.is_range %}<button type="button" data-toggle="show-later" aria-expanded="false">Later…</button>{% endif %}
+</div>
 
 {# An empty time field shows a faint hint instead of the browser's dashes; form.js hides it once a time is set. #}
 <form class="range" method="get" action="{{ url_for('index') }}" data-today="{{ now.date().isoformat() }}">
@@ -92,12 +117,13 @@
     <ul class="list">
     {% for f in favorites %}
       <li class="row"><a class="card{{ ' busy' if not f.free }}" href="{{ url_for('room', room_id=f.room.id, **q.params) }}">
+        {{ who(f.room) }}
         {% if f.free %}
-        {{ card_text(f.room, "until " ~ f.until.strftime("%H:%M"), "then " ~ f.next_title if f.next_title else "rest of the day") }}
+        {{ free_state(q.start, f.until, f.next_title) }}
         {% elif f.closed %}
-        {{ card_text(f.room, "closed", "opens at " ~ f.opens.strftime("%H:%M") if f.opens else "building closed") }}
+        {{ state("closed", "opens at " ~ f.opens.strftime("%H:%M") if f.opens else "building closed", "taken") }}
         {% else %}
-        {{ card_text(f.room, "taken", "free at " ~ f.again.strftime("%H:%M") if f.again else "for the rest of the day") }}
+        {{ state("taken", "free at " ~ f.again.strftime("%H:%M") if f.again else "for the rest of the day", "taken") }}
         {% endif %}
       </a>{{ star_button(f.room, true) }}</li>
     {% endfor %}
@@ -108,7 +134,7 @@
     <ul class="list">
     {% for f in rooms %}
       <li class="row"><a class="card" href="{{ url_for('room', room_id=f.room.id, **q.params) }}">
-        {{ card_text(f.room, "until " ~ f.free_until.strftime("%H:%M"), "then " ~ f.next_title if f.next_title else "building closes") }}
+        {{ who(f.room) }}{{ free_state(q.start, f.free_until, f.next_title) }}
       </a>{{ star_button(f.room, false) }}</li>
     {% endfor %}
     </ul>
@@ -123,7 +149,7 @@
   <summary>{{ hidden_rooms|length }} hidden room{{ "s" if hidden_rooms|length != 1 }}</summary>
   <ul class="list">
   {% for r in hidden_rooms %}
-    <li class="row"><span class="card plain"><span class="room">{{ r.name }}</span><span class="sub line">{{ r.description or "" }}</span></span>
+    <li class="row"><span class="card plain">{{ who(r) }}</span>
       <form method="post" action="{{ url_for('prefs') }}">
         <input type="hidden" name="room" value="{{ r.id }}">
         <input type="hidden" name="action" value="unhide">
@@ -134,7 +160,10 @@
   </ul>
 </details>
 {% endif %}
+</div>
+</div>
 {% endblock %}
 {% block credit %}{% if buildings|length > 1 %}<br>Photo: <a href="https://geodaten.bayern.de/opengeodata/">Bayerische Vermessungsverwaltung</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, edited{% endif %}{% endblock %}
 {% block scripts %}<script src="{{ url_for('static', filename='form.js', v=1) }}"></script>
-<script src="{{ url_for('static', filename='campus.js', v=1) }}" defer></script>{% endblock %}
+<script src="{{ url_for('static', filename='view.js', v=1) }}" defer></script>
+<script src="{{ url_for('static', filename='campus.js', v=4) }}" defer></script>{% endblock %}

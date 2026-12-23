@@ -51,6 +51,7 @@ class SplanClient:
         self.session = requests.Session()
         self.session.headers["User-Agent"] = config.USER_AGENT
         self._last_request = 0.0
+        self._semesters: tuple[float, list] | None = None   # (fetched at, m=getpus answer)
 
     def _get(self, **params) -> str:
         wait = self._last_request + self.delay - time.monotonic()
@@ -74,10 +75,16 @@ class SplanClient:
     def semester_for(self, day: date) -> int:
         if config.SPLAN_PU:
             return config.SPLAN_PU
-        for pu in self._get_json(m="getpus"):
+        for pu in self._semester_list():
             if pu["startdate"] <= day.isoformat() <= pu["enddate"]:
                 return int(pu["id"])
         raise SplanError(f"No sPlan semester covers {day}")
+
+    def _semester_list(self) -> list:
+        """The semester dates hardly ever change, so ask once and remember."""
+        if self._semesters is None or time.monotonic() - self._semesters[0] >= config.SEMESTER_CACHE_SECONDS:
+            self._semesters = (time.monotonic(), self._get_json(m="getpus"))
+        return self._semesters[1]
 
     def rooms(self, loc: int = config.SPLAN_LOC) -> list[Room]:
         return [

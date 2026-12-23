@@ -4,9 +4,48 @@
 <header>
   <p><a href="{{ url_for('index', **q.params) }}">← all rooms</a></p>
   <h1>{{ room.name }}</h1>
-  <p>{{ room.description }}</p>
+  <p>{{ short_description(room.description, room.name) }}</p>
 </header>
 
+{# room.js swaps #status and #plan for the live ones. The buttons sit between them. #}
+<div id="status"{% if source == "saved" %} data-live="{{ live_url }}"{% endif %}>
+{% set when = q.label %}
+{% if bookings is not none %}
+  {% if hours is none %}
+    <div class="status bad"><b>Building closed on {{ q.day.strftime("%A") }}</b></div>
+  {% elif status %}
+    <div class="status ok">
+      {% if q.is_range %}
+      <b>Free {{ when }}{% if q.open_end or status[0] != q.end %} · until {{ status[0].strftime("%H:%M") }}{% endif %}</b>
+      {% else %}
+      <b>Free for {{ duration(minutes(q.start, status[0])) }} · until {{ status[0].strftime("%H:%M") }}</b>
+      {% endif %}
+      {% if status[1] is none %}<span>The building closes at {{ hours[1].strftime("%H:%M") }}.</span>{% endif %}
+    </div>
+  {% elif q.is_range %}
+    <div class="status bad"><b>Not free {{ when }}</b></div>
+  {% elif q.start < hours[0] %}
+    <div class="status bad"><b>Closed · opens at {{ hours[0].strftime("%H:%M") }}</b></div>
+  {% elif q.start >= hours[1] %}
+    <div class="status bad"><b>Closed for today</b></div>
+  {% elif busy %}
+    <div class="status bad"><b>Taken · free again at {{ busy[0].strftime("%H:%M") }}</b>
+      <span>then free for {{ duration(minutes(busy[0], busy[1])) }}, until {{ busy[1].strftime("%H:%M") }}</span></div>
+  {% else %}
+    <div class="status bad"><b>Taken for the rest of the day</b></div>
+  {% endif %}
+{% endif %}
+{% if source == "saved" %}
+  <p class="sub" role="status">{% if bookings is not none %}Saved plan{% if refreshed_at %} from {{ refreshed_at[:16].replace("T", " ") }}{% endif %}. {% endif %}<span class="checking">Checking sPlan for changes…</span>
+    <noscript><a href="{{ live_url }}">Check sPlan now</a></noscript></p>
+{% elif source == "failed" %}
+  <p class="note">Could not reach sPlan just now, so this room is not confirmed.{% if bookings is not none %} Showing the saved plan{% if refreshed_at %} from {{ refreshed_at[:16].replace("T", " ") }}{% endif %}.{% endif %}</p>
+{% elif bookings is not none %}
+  <p class="sub">Checked live in sPlan at {{ checked_at.strftime("%H:%M") }}.</p>
+{% endif %}
+</div>
+
+<div id="actions">
 <div class="room-actions">
   <form method="post" action="{{ url_for('prefs') }}">
     <input type="hidden" name="room" value="{{ room.id }}">
@@ -22,34 +61,25 @@
   </form>
 </div>
 {% if is_hidden %}<p class="sub">This room is hidden from your list.</p>{% endif %}
+</div>
 
-{% set when = q.label %}
-{% if not error and hours is none %}
-  <p><span class="pill bad">Building closed on {{ q.day.strftime("%A") }}</span></p>
-{% elif error %}
-  <p class="note">Could not reach sPlan just now, so this room is not confirmed. Try again in a minute.</p>
-{% elif status %}
-  <p><span class="pill ok">Free {{ when }}{% if not q.is_range or q.open_end or status[0] != q.end %} · until {{ status[0].strftime("%H:%M") }}{% endif %}</span></p>
-  <p class="sub">Checked live in sPlan at {{ now.strftime("%H:%M") }}.{% if status[1] is none %} The building closes at {{ hours[1].strftime("%H:%M") }}.{% endif %}</p>
-{% else %}
-  <p><span class="pill bad">Not free {{ when }}</span></p>
-  <p class="sub">Checked live in sPlan at {{ now.strftime("%H:%M") }}.</p>
-{% endif %}
-
-{% if not error %}
-<h2 style="font-size:1.05rem;margin-top:20px">{{ q.day.strftime("%A %d.%m.") }} in {{ room.name }}</h2>
+<div id="plan">
+{% if bookings is not none %}
+  {% if q.day != now.date() %}<h2 class="section">{{ q.day.strftime("%A %d.%m.") }}</h2>{% endif %}
   {% if bookings %}
   <table>
     {% for b in bookings %}
     {% set hit = (b.start < q.end and b.end > q.start) if q.is_range else (b.start <= q.start < b.end) %}
     <tr class="{{ 'now' if hit }}">
       <td class="t">{{ b.start.strftime("%H:%M") }}–{{ b.end.strftime("%H:%M") }}</td>
-      <td>{{ b.title }}</td>
+      <td>{{ b.title.split(", ")|unique(case_sensitive=true)|join(", ") }}</td>
     </tr>
     {% endfor %}
   </table>
   {% else %}
-  <p class="note">Nothing booked that day.</p>
+  <p class="note">Nothing booked {{ "today" if q.day == now.date() else "that day" }}.</p>
   {% endif %}
 {% endif %}
+</div>
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='room.js', v=2) }}" defer></script>{% endblock %}

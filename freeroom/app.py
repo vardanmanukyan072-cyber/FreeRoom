@@ -15,10 +15,11 @@ import time
 from datetime import date, datetime, time as dtime
 
 import requests
-from flask import Flask, abort, redirect, render_template, request
+from flask import Flask, abort, redirect, render_template, request, url_for
 
-from . import campus_map, config, db, logic
+from . import campus_map, config, db, keepawake, logic
 from .hours import opening_hours
+from .names import short_description
 from .splan import SplanClient, SplanError, building_of, is_wanted, room_sort_key
 
 log = logging.getLogger("freeroom.app")
@@ -31,6 +32,7 @@ _live_cache: dict[tuple[int, date], tuple[float, list]] = {}
 _sync_lock = threading.Lock()
 _last_sync = 0.0
 _etag: str | None = None
+keepawake.start()
 
 
 def _parse_hhmm(value: str) -> dtime:
@@ -233,6 +235,7 @@ def _at_least(minutes: int) -> str:
     return _duration(minutes).replace(" ", "+ ", 1) if minutes else "Any"
 
 
+app.jinja_env.globals["short_description"] = short_description
 app.jinja_env.globals["duration"] = _duration
 app.jinja_env.globals["at_least"] = _at_least
 app.jinja_env.globals["campus"] = campus_map
@@ -291,8 +294,32 @@ def index():
 
 
 def _free_rooms(rooms: list, bookings: dict, q: Query) -> list:
-    return logic.free_rooms(rooms, bookings, q.start, q.hours_for, q.min_minutes,
-                            until=q.end if q.is_range else None)
+    """Longest free first, with the labs after all the other rooms."""
+    found = logic.free_rooms(rooms, bookings, q.start, q.hours_for, q.min_minutes,
+                             until=q.end if q.is_range else None)
+    return sorted(found, key=lambda f: "lab" in short_description(f.room.description, f.room.name).lower())
+
+
+def _minutes(start: dtime, end: dtime) -> int:
+    return (end.hour - start.hour) * 60 + end.minute - start.minute
+
+
+def _free_for(start: dtime, until: dtime, next_title: str | None) -> str:
+    """'2 h 15 min free'. Nothing booked until closing reads better in words."""
+    if next_title is None:
+        return "free all day" if start.hour < 12 else "free till close"
+    return f"{_duration(_minutes(start, until))} free"
+
+
+def _busy_until(bookings: list, q: Query, closes: dtime) -> tuple[dtime, dtime] | None:
+    """For a taken room: when it frees up, and until when it then stays free."""
+    again = logic.free_again_at(bookings, q.start, closes)
+    free = again and logic.free_until(bookings, again, closes)
+    return (again, free[0]) if free else None
+
+
+app.jinja_env.globals["minutes"] = _minutes
+app.jinja_env.globals["free_for"] = _free_for
 
 
 def _free_count(building: str, rooms: list, bookings: dict, q: Query) -> int | None:
@@ -317,6 +344,8 @@ def _favorite_status(room, bookings: list, q: Query) -> dict:
 
 def _index_page(**ctx):
     resp = app.make_response(render_template("index.html", **ctx))
+    # Back from a room page must show its new star, not a stored copy of the list.
+    resp.headers["Cache-Control"] = "no-store"
     if "min" in request.args:
         _set_cookie(resp, MIN_COOKIE, str(ctx["q"].min_minutes))
     return resp
@@ -328,45 +357,81 @@ def _not_covered(covered_from: str | None, covered_to: str | None) -> str:
     return "The saved timetable does not cover that day. Waiting for the next refresh."
 
 
-def live_bookings(room_id: int, day: date) -> list:
-    """Today's bookings for one room, straight from sPlan (cached for a few minutes)."""
-    key = (room_id, day)
-    hit = _live_cache.get(key)
+def cached_live(room_id: int, day: date) -> tuple[float, list] | None:
+    """(checked at, bookings) from a recent enough live check, else None."""
+    hit = _live_cache.get((room_id, day))
     if hit and time.time() - hit[0] < config.LIVE_CACHE_SECONDS:
-        return hit[1]
+        return hit
+    return None
+
+
+def live_bookings(room_id: int, day: date) -> list:
+    """One day's bookings for one room, straight from sPlan (cached for a few minutes)."""
     with _splan_lock:
+        # Looked up inside the lock: whoever waited here may find the answer is already in.
+        hit = cached_live(room_id, day)
+        if hit:
+            return hit[1]
         pu = _splan.semester_for(day)
         week = _splan.week_bookings(room_id, day, pu)
-    items = sorted((b for b in week if b.day == day), key=lambda b: b.start)
-    _live_cache[key] = (time.time(), items)
+        items = sorted((b for b in week if b.day == day), key=lambda b: b.start)
+        for key in [k for k, v in _live_cache.items() if time.time() - v[0] >= config.LIVE_CACHE_SECONDS]:
+            del _live_cache[key]
+        _live_cache[(room_id, day)] = (time.time(), items)
     return items
+
+
+def _saved_bookings(conn, room_id: int, day: date) -> list | None:
+    """The room's day from the saved plan, or None if the plan does not cover that day."""
+    covered_from, covered_to = db.get_meta(conn, "covered_from"), db.get_meta(conn, "covered_to")
+    if not (covered_from and covered_to and covered_from <= day.isoformat() <= covered_to):
+        return None
+    return sorted(db.bookings_on(conn, day).get(room_id, []), key=lambda b: b.start)
 
 
 @app.get("/room/<int:room_id>")
 def room(room_id: int):
+    """The room's day. Answers at once from the saved plan; room.js then asks for
+    the same page with live=1, which waits for sPlan."""
     conn = _open_db()
     if conn is None:
         abort(404)
     try:
         known = {r.id: r for r in db.rooms(conn)}
+        if room_id not in known:
+            abort(404)       # only rooms in our range; keeps sPlan traffic bounded
+        now = _now()
+        q = Query(request.args, now)
+        if q.error:
+            abort(400)
+        saved = _saved_bookings(conn, room_id, q.day)
+        refreshed_at = db.get_meta(conn, "refreshed_at")
     finally:
         conn.close()
-    if room_id not in known:
-        abort(404)       # only rooms in our range; keeps sPlan traffic bounded
-    now = _now()
-    q = Query(request.args, now)
-    if q.error:
-        abort(400)
-    ctx = dict(room=known[room_id], now=now, q=q, bookings=[], status=None, error=False,
-               is_favorite=room_id in _cookie_ids(FAV_COOKIE), is_hidden=room_id in _cookie_ids(HIDE_COOKIE),
-               hours=None)
-    try:
-        items = live_bookings(room_id, q.day)
-    except (SplanError, requests.RequestException) as exc:
-        log.warning("Live check failed: %s", exc)
-        return render_template("room.html", **{**ctx, "error": True})
-    return render_template("room.html", **{**ctx, "bookings": items, "status": q.check(items, known[room_id]),
-                                            "hours": q.hours_for(known[room_id])})
+
+    # source: where the bookings on the page come from.
+    source, items, checked_at = "saved", saved, None
+    hit = cached_live(room_id, q.day)
+    if hit or request.args.get("live"):
+        try:
+            items = hit[1] if hit else live_bookings(room_id, q.day)
+            hit = hit or cached_live(room_id, q.day)
+            source = "live"
+            checked_at = datetime.fromtimestamp(hit[0], config.TZ) if hit else now
+        except (SplanError, requests.RequestException, ValueError) as exc:
+            log.warning("Live check failed: %s", exc)
+            source = "failed"
+
+    status = q.check(items, known[room_id]) if items is not None else None
+    hours = q.hours_for(known[room_id])
+    busy = None
+    if items is not None and hours and not status and not q.is_range:
+        busy = _busy_until(items, q, hours[1])
+    return render_template(
+        "room.html", room=known[room_id], now=now, q=q, source=source, bookings=items, status=status,
+        hours=hours, busy=busy, checked_at=checked_at, refreshed_at=refreshed_at,
+        live_url=url_for("room", room_id=room_id, **{**request.args.to_dict(), "live": 1}),
+        is_favorite=room_id in _cookie_ids(FAV_COOKIE), is_hidden=room_id in _cookie_ids(HIDE_COOKIE))
 
 
 @app.post("/prefs")

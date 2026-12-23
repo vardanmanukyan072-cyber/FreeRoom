@@ -3,7 +3,7 @@ from datetime import date, datetime, time
 import pytest
 
 from freeroom import config, db
-from freeroom.splan import Booking, Room
+from freeroom.splan import Booking, Room, SplanClient
 
 
 @pytest.fixture()
@@ -163,7 +163,7 @@ def test_free_rooms_end_when_their_building_closes(week_client):
     page = week_client.get("/?day=2026-12-21&from=18:00").get_data(as_text=True)
     assert "until 23:00" in page and "until 20:30" in page and "until 21:30" in page
     assert "until 22:00" not in page
-    assert "building closes" in page
+    assert "free till close" in page
 
 
 def test_saturday_leaves_out_building_r(week_client):
@@ -282,3 +282,79 @@ def test_photo_credit_is_in_the_footer(client):
     page = client.get("/?at=10:00").get_data(as_text=True)
     assert "CC BY 4.0" in page.split("<footer>")[1]
     assert "CC BY 4.0" not in page.split("<footer>")[0]
+
+
+@pytest.fixture()
+def splan_calls(monkeypatch):
+    """Replace the live check, with an empty cache, and count how often it is asked."""
+    import freeroom.app
+    calls = []
+    monkeypatch.setattr(freeroom.app, "_live_cache", {})
+    monkeypatch.setattr(freeroom.app._splan, "semester_for", lambda day: 1)
+
+    def week_bookings(room_id, day, pu):
+        calls.append(room_id)
+        return [Booking(day, time(14, 0), time(15, 30), "Extra lecture")]
+
+    monkeypatch.setattr(freeroom.app._splan, "week_bookings", week_bookings)
+    return calls
+
+
+def test_room_page_shows_the_saved_plan_without_waiting_for_splan(client, splan_calls):
+    page = client.get("/room/1?at=08:00").get_data(as_text=True)
+    assert "Baustatik" in page and "until 09:45" in page
+    assert "live=1" in page and "Checking sPlan" in page
+    assert not splan_calls
+
+
+def test_live_room_page_is_checked_once_and_then_cached(client, splan_calls):
+    page = client.get("/room/1?at=08:00&live=1").get_data(as_text=True)
+    assert "Extra lecture" in page and "Checked live" in page
+    page = client.get("/room/1?at=08:00").get_data(as_text=True)
+    assert "Extra lecture" in page and "data-live" not in page
+    assert splan_calls == [1]
+
+
+def test_room_page_keeps_the_saved_plan_if_splan_fails(client, splan_calls, monkeypatch):
+    import freeroom.app
+
+    def down(*args):
+        raise freeroom.app.SplanError("down")
+
+    monkeypatch.setattr(freeroom.app._splan, "week_bookings", down)
+    page = client.get("/room/1?at=08:00&live=1").get_data(as_text=True)
+    assert "Could not reach sPlan" in page and "Baustatik" in page
+
+
+def test_semester_list_is_asked_only_once(monkeypatch):
+    splan = SplanClient()
+    asked = []
+
+    def get_json(**params):
+        asked.append(params)
+        return [{"id": "7", "startdate": "2026-10-01", "enddate": "2027-03-14"}]
+
+    monkeypatch.setattr(splan, "_get_json", get_json)
+    assert splan.semester_for(date(2026, 12, 1)) == splan.semester_for(date(2027, 1, 1)) == 7
+    assert len(asked) == 1
+
+
+def test_cards_say_how_long_a_room_stays_free(client):
+    page = client.get("/?at=09:30").get_data(as_text=True)
+    assert "free all day" in page
+    card = _cards(page)[-1]
+    assert ">S0.01<" in card and "15 min free" in card and "soon" in card
+
+
+def test_labs_come_after_other_rooms(client):
+    conn = db.connect(config.DB_PATH)
+    with conn:
+        conn.execute("INSERT INTO rooms(id, name, description) VALUES (9, 'A0.01', 'Physik-Praktikum: Optik')")
+    conn.close()
+    page = client.get("/?at=08:00").get_data(as_text=True)
+    assert ">A0.01<" in _cards(page)[-1]
+
+
+def test_taken_room_page_says_when_it_is_free_again(client, splan_calls):
+    page = client.get("/room/1?at=10:00").get_data(as_text=True)
+    assert "free again at 11:15" in page

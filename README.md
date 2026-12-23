@@ -2,7 +2,7 @@
 
 Which rooms in buildings A, E, R and S on campus Rosenheim are free right now, and until when. Labs are left out.
 
-FreeRoom reads the public [TH Rosenheim sPlan](https://splan.th-rosenheim.de/splan/mobile). Every night (with a backup run before morning, and two more on weekdays to catch same-day changes) it saves every room's timetable into a small SQLite file. The web page uses that file to list free rooms instantly, and when you tap a room it asks sPlan again for just that room, so you see a live answer before you walk over.
+FreeRoom reads the public [TH Rosenheim sPlan](https://splan.th-rosenheim.de/splan/mobile). Every night (with a backup run before morning, and two more on weekdays to catch same-day changes) it saves every room's timetable into a small SQLite file. The web page uses that file to list free rooms instantly, and when you tap a room it shows the saved day at once and then asks sPlan again for just that room, so you see a live answer before you walk over.
 
 ## How it works
 
@@ -29,13 +29,13 @@ python -m freeroom.refresh            # takes about 4 minutes, writes freeroom.d
 flask --app freeroom.app run          # open http://127.0.0.1:5000
 ```
 
-Tap a building on the campus map to see only its rooms, and "Show all" to go back. The number next to each building is how many of its rooms are free at the chosen time.
+On a phone the free rooms come first: tap a building button above the list, or "Show map" for the campus map, and "Later…" for another day or time. Tap a building to see only its rooms, and "All" or "Show all" to go back. On a computer the map stays on the left while the room list scrolls on the right. The number next to each building is how many of its rooms are free at the chosen time.
 
 Use the Day / From / To form to find rooms free for a whole time range, for example 13:00 to 18:00. An empty "From" means now, or opening time on another day. An empty "To" means the rest of the day.
 
 Use the "30+ min" to "2+ h" buttons to skip short gaps, for example only rooms free for an hour or more. The page remembers that choice. With no "To", it then finds rooms free for at least that long from "From".
 
-Tap the star next to a room to make it a favorite. Favorites stay on top of the list and show whether they are free or taken, and when they free up. Open a room and tap "Hide this room" to drop rooms you can't use; hidden rooms are listed at the bottom with a "Show again" button. Favorites, hidden rooms and the minimum are kept in cookies on your phone, so there are no accounts.
+Tap the star next to a room to make it a favorite. Favorites stay on top of the list and show whether they are free or taken, and when they free up. Open a room and tap "Hide this room" to drop rooms you can't use; hidden rooms are listed at the bottom with a "Show again" button. Favorites, hidden rooms and the minimum are kept in cookies on your phone, so there are no accounts. Starring and hiding update the page in place (`freeroom/static/prefs.js`); without JavaScript the page reloads instead.
 
 Add `?at=10:00` to the address to see what the page would show at another time today.
 
@@ -58,7 +58,7 @@ The photo is `freeroom/static/campus.webp`, cropped and dimmed from the DOP20 ae
 1. The **Nightly timetable refresh** workflow in the Actions tab publishes `freeroom.db` to the `data` branch. Run it once by hand with "Run workflow" after merging.
 2. On [Render](https://render.com), create a new Blueprint from this repository. `render.yaml` sets up a free web service that checks the `data` branch for a newer database every 10 minutes.
 
-The free Render tier sleeps after 15 minutes without visitors, so the first visit after a break takes about 30 seconds.
+The free Render tier sleeps after 15 minutes without visitors, and waking it takes about 30 seconds. To avoid that, the app requests its own `/healthz` every 10 minutes (`freeroom/keepawake.py`; `KEEP_AWAKE_SECONDS=0` turns it off). Running all month uses up to 744 of the workspace's 750 free hours, so a second free service in the same Render workspace would run out.
 
 ## Ideas for later
 

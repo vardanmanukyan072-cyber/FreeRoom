@@ -2,7 +2,7 @@
 // view: this fetches the pages behind the building links ahead of time and swaps
 // in their content. If anything goes wrong, the link simply loads normally.
 (() => {
-  const LINKS = ".map a, .campus .filters a";
+  const LINKS = ".map a, .campus .filters a, .filters.buildings a";
   const FRESH_MS = 60 * 1000; // "free right now" goes stale, so don't keep pages long
   const main = document.querySelector("main");
   if (!main.querySelector(".map")) return;
@@ -33,26 +33,22 @@
     return html;
   };
 
-  // The map itself stays on the page and only changes its highlight, so the photo
-  // never flickers. Everything around it is replaced.
+  // The map photo stays on the page and only changes its highlight, so it never
+  // flickers. Everything around it is replaced.
   const swap = (html) => {
     const next = new DOMParser().parseFromString(html, "text/html");
     const nextMain = next.querySelector("main");
-    const campus = main.querySelector(".campus");
-    const nextCampus = nextMain.querySelector(".campus");
-    const parts = [...campus.querySelectorAll(".building, nav")];
-    const nextParts = nextCampus ? [...nextCampus.querySelectorAll(".building, nav")] : [];
-    if (parts.length !== nextParts.length) throw new Error("The map has changed");
+    const map = main.querySelector(".map svg");
+    const nextMap = nextMain.querySelector(".map svg");
+    const parts = [...map.querySelectorAll(".building")];
+    const nextParts = nextMap ? [...nextMap.querySelectorAll(".building")] : [];
+    if (!nextMap || parts.length !== nextParts.length) throw new Error("The map has changed");
     parts.forEach((part, i) => {
-      if (part.matches("nav")) return part.replaceWith(nextParts[i]);
       part.setAttribute("class", nextParts[i].getAttribute("class"));
       part.setAttribute("href", nextParts[i].getAttribute("href"));
     });
-    [...main.childNodes].forEach((node) => node !== campus && node.remove());
-    const around = [...nextMain.childNodes];
-    const at = around.indexOf(nextCampus);
-    campus.before(...around.slice(0, at));
-    campus.after(...around.slice(at + 1));
+    nextMap.replaceWith(map);
+    main.replaceChildren(...nextMain.childNodes);
     document.title = next.title;
   };
 
@@ -82,6 +78,8 @@
     const link = event.target.closest(LINKS);
     if (link) load(address(link));
   });
+  // A starred or hidden room changes every view, so forget the fetched ones.
+  document.addEventListener("prefs-changed", () => pages.clear());
   addEventListener("popstate", () => show(location.href, { push: false }));
 
   new Set([...main.querySelectorAll(LINKS)].map(address)).forEach((url) => load(url));
