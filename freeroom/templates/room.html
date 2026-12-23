@@ -23,20 +23,27 @@
 </div>
 {% if is_hidden %}<p class="sub">This room is hidden from your list.</p>{% endif %}
 
+{# room.js swaps this block for the live one. #}
+<div id="plan"{% if source == "saved" %} data-live="{{ live_url }}"{% endif %}>
 {% set when = q.label %}
-{% if not error and hours is none %}
-  <p><span class="pill bad">Building closed on {{ q.day.strftime("%A") }}</span></p>
-{% elif error %}
-  <p class="note">Could not reach sPlan just now, so this room is not confirmed. Try again in a minute.</p>
-{% elif status %}
-  <p><span class="pill ok">Free {{ when }}{% if not q.is_range or q.open_end or status[0] != q.end %} · until {{ status[0].strftime("%H:%M") }}{% endif %}</span></p>
-  <p class="sub">Checked live in sPlan at {{ now.strftime("%H:%M") }}.{% if status[1] is none %} The building closes at {{ hours[1].strftime("%H:%M") }}.{% endif %}</p>
-{% else %}
-  <p><span class="pill bad">Not free {{ when }}</span></p>
-  <p class="sub">Checked live in sPlan at {{ now.strftime("%H:%M") }}.</p>
+{% if source == "saved" %}
+  <p class="sub" role="status">{% if bookings is not none %}Saved plan{% if refreshed_at %} from {{ refreshed_at[:16].replace("T", " ") }}{% endif %}. {% endif %}<span class="checking">Checking sPlan for changes…</span>
+    <noscript><a href="{{ live_url }}">Check sPlan now</a></noscript></p>
+{% elif source == "failed" %}
+  <p class="note">Could not reach sPlan just now, so this room is not confirmed.{% if bookings is not none %} Showing the saved plan{% if refreshed_at %} from {{ refreshed_at[:16].replace("T", " ") }}{% endif %}.{% endif %}</p>
 {% endif %}
 
-{% if not error %}
+{% if bookings is not none %}
+  {% if hours is none %}
+    <p><span class="pill bad">Building closed on {{ q.day.strftime("%A") }}</span></p>
+  {% elif status %}
+    <p><span class="pill ok">Free {{ when }}{% if not q.is_range or q.open_end or status[0] != q.end %} · until {{ status[0].strftime("%H:%M") }}{% endif %}</span></p>
+    {% if status[1] is none %}<p class="sub">The building closes at {{ hours[1].strftime("%H:%M") }}.</p>{% endif %}
+  {% else %}
+    <p><span class="pill bad">Not free {{ when }}</span></p>
+  {% endif %}
+  {% if source == "live" %}<p class="sub">Checked live in sPlan at {{ checked_at.strftime("%H:%M") }}.</p>{% endif %}
+
 <h2 style="font-size:1.05rem;margin-top:20px">{{ q.day.strftime("%A %d.%m.") }} in {{ room.name }}</h2>
   {% if bookings %}
   <table>
@@ -52,4 +59,6 @@
   <p class="note">Nothing booked that day.</p>
   {% endif %}
 {% endif %}
+</div>
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='room.js', v=1) }}" defer></script>{% endblock %}

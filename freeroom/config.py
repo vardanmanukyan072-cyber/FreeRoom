@@ -41,6 +41,8 @@ DB_URL = os.environ.get("DB_URL", "")
 DB_SYNC_SECONDS = int(os.environ.get("DB_SYNC_SECONDS", "600"))
 # How long a live check of one room is trusted before we ask sPlan again.
 LIVE_CACHE_SECONDS = int(os.environ.get("LIVE_CACHE_SECONDS", "300"))
+# How long the list of semesters is remembered.
+SEMESTER_CACHE_SECONDS = int(os.environ.get("SEMESTER_CACHE_SECONDS", str(6 * 3600)))
 
 # Building opening hours during the lecture period, as published on
 # https://www.th-rosenheim.de/die-hochschule/standorte/campus-rosenheim
