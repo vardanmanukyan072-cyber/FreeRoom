@@ -4,8 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}FreeRoom{% endblock %}</title>
-<script>document.documentElement.classList.add("js"); /* without scripts everything stays open */
-  document.addEventListener("touchstart", () => {}, { passive: true }); /* lets iPhones show :active */</script>
+<script>document.documentElement.classList.add("js"); /* without scripts everything stays open */</script>
 <style>
   :root { --bg:#f6f7f9; --card:#fff; --ink:#1d2330; --muted:#667085; --warn:#b45309; --ok:#12805c; --okbg:#e7f6ef; --bad:#b42318; --badbg:#fdecea; --line:#e4e7ec; }
   @media (prefers-color-scheme: dark) {
@@ -25,7 +24,6 @@
   .card .state { flex-shrink:0; text-align:right; color:var(--ok); font-variant-numeric:tabular-nums; }
   .card .state.soon { color:var(--warn); }
   .card .state.taken { color:var(--bad); }
-  .card:active { transform: scale(.98); }
   .card.loading { opacity:.6; }
   .room { font-weight: 700; font-size: 1.2rem; font-variant-numeric: tabular-nums; }
   .sub { color: var(--muted); font-size: .85rem; }
@@ -60,7 +58,6 @@
   .row > .card { flex:1; min-width:0; }
   .star button { font:inherit; font-size:1.4rem; line-height:1; width:48px; height:100%; min-height:56px; border-radius:14px; border:1px solid var(--line); background:var(--card); color:var(--muted); cursor:pointer; }
   .star button.on { color:#e0a100; }
-  .card.plain:active { transform:none; }
   .section { font-size:.8rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:18px 0 8px; }
   /* All the choices stay in one row, down to the narrowest phones. */
   .filters.minimum { flex-wrap:nowrap; }
@@ -138,7 +135,13 @@
     .js .layout:not(.ranged) .range { display:none; }
     .js.show-later .layout .range { display:grid; }
   }
-  a, button, summary { touch-action: manipulation; }
+  /* A short squeeze that springs back, instead of the browser's blue tap rectangle. */
+  a, button, summary { touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+  button, a.card, a.back, .filters a, .map nav a, .range a, summary { -webkit-user-select:none; user-select:none; transition:transform .25s cubic-bezier(.3,1.6,.5,1), opacity .15s; }
+  a.back, .range a { display:inline-block; }
+  .pressed { transform:scale(.93); transition-duration:.07s; }
+  a.card.pressed, summary.pressed { transform:scale(.97); }
+  @media (prefers-reduced-motion: reduce) { .pressed, a.card.pressed, summary.pressed { transform:none; opacity:.7; } }
   /* Fingers need targets at least 44px tall. */
   @media (pointer: coarse) {
     .filters a { display:flex; align-items:center; justify-content:center; min-height:44px; }
@@ -154,7 +157,7 @@
 </main>
 {# Every page loads them all, because nav.js can turn one view into another. #}
 <script src="{{ url_for('static', filename='form.js', v=2) }}"></script>
-{% for name in ['nav.js', 'view.js', 'room.js', 'prefs.js'] %}
+{% for name in ['nav.js', 'view.js', 'room.js', 'prefs.js', 'press.js'] %}
 <script src="{{ url_for('static', filename=name, v=3) }}" defer></script>
 {% endfor %}</body>
 </html>
