@@ -9,7 +9,7 @@
 {%- endmacro %}
 {% macro card_text(room, status, next) -%}
 <span class="top"><span class="room">{{ room.name }}</span><b class="until">{{ status }}</b></span>
-        <span class="sub line">{{ room.description or "" }}</span>
+        <span class="sub line">{{ short_description(room.description, room.name) }}</span>
         <span class="sub line">{{ next }}</span>
 {%- endmacro %}
 {% block body %}
@@ -123,7 +123,7 @@
   <summary>{{ hidden_rooms|length }} hidden room{{ "s" if hidden_rooms|length != 1 }}</summary>
   <ul class="list">
   {% for r in hidden_rooms %}
-    <li class="row"><span class="card plain"><span class="room">{{ r.name }}</span><span class="sub line">{{ r.description or "" }}</span></span>
+    <li class="row"><span class="card plain"><span class="room">{{ r.name }}</span><span class="sub line">{{ short_description(r.description, r.name) }}</span></span>
       <form method="post" action="{{ url_for('prefs') }}">
         <input type="hidden" name="room" value="{{ r.id }}">
         <input type="hidden" name="action" value="unhide">

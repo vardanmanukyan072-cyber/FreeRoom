@@ -19,6 +19,7 @@ from flask import Flask, abort, redirect, render_template, request, url_for
 
 from . import campus_map, config, db, keepawake, logic
 from .hours import opening_hours
+from .names import short_description
 from .splan import SplanClient, SplanError, building_of, is_wanted, room_sort_key
 
 log = logging.getLogger("freeroom.app")
@@ -234,6 +235,7 @@ def _at_least(minutes: int) -> str:
     return _duration(minutes).replace(" ", "+ ", 1) if minutes else "Any"
 
 
+app.jinja_env.globals["short_description"] = short_description
 app.jinja_env.globals["duration"] = _duration
 app.jinja_env.globals["at_least"] = _at_least
 app.jinja_env.globals["campus"] = campus_map
