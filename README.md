@@ -29,7 +29,7 @@ python -m freeroom.refresh            # takes about 4 minutes, writes freeroom.d
 flask --app freeroom.app run          # open http://127.0.0.1:5000
 ```
 
-Tap a building on the campus map to see only its rooms, and "Show all" to go back. On a computer the map stays on the left while the room list scrolls on the right. The number next to each building is how many of its rooms are free at the chosen time.
+On a phone the free rooms come first: tap a building button above the list, or "Show map" for the campus map, and "Later…" for another day or time. Tap a building to see only its rooms, and "All" or "Show all" to go back. On a computer the map stays on the left while the room list scrolls on the right. The number next to each building is how many of its rooms are free at the chosen time.
 
 Use the Day / From / To form to find rooms free for a whole time range, for example 13:00 to 18:00. An empty "From" means now, or opening time on another day. An empty "To" means the rest of the day.
 

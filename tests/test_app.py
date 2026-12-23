@@ -163,7 +163,7 @@ def test_free_rooms_end_when_their_building_closes(week_client):
     page = week_client.get("/?day=2026-12-21&from=18:00").get_data(as_text=True)
     assert "until 23:00" in page and "until 20:30" in page and "until 21:30" in page
     assert "until 22:00" not in page
-    assert "building closes" in page
+    assert "free till close" in page
 
 
 def test_saturday_leaves_out_building_r(week_client):
@@ -337,3 +337,24 @@ def test_semester_list_is_asked_only_once(monkeypatch):
     monkeypatch.setattr(splan, "_get_json", get_json)
     assert splan.semester_for(date(2026, 12, 1)) == splan.semester_for(date(2027, 1, 1)) == 7
     assert len(asked) == 1
+
+
+def test_cards_say_how_long_a_room_stays_free(client):
+    page = client.get("/?at=09:30").get_data(as_text=True)
+    assert "free all day" in page
+    card = _cards(page)[-1]
+    assert ">S0.01<" in card and "15 min free" in card and "soon" in card
+
+
+def test_labs_come_after_other_rooms(client):
+    conn = db.connect(config.DB_PATH)
+    with conn:
+        conn.execute("INSERT INTO rooms(id, name, description) VALUES (9, 'A0.01', 'Physik-Praktikum: Optik')")
+    conn.close()
+    page = client.get("/?at=08:00").get_data(as_text=True)
+    assert ">A0.01<" in _cards(page)[-1]
+
+
+def test_taken_room_page_says_when_it_is_free_again(client, splan_calls):
+    page = client.get("/room/1?at=10:00").get_data(as_text=True)
+    assert "free again at 11:15" in page

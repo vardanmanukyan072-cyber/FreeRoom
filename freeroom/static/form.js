@@ -1,8 +1,6 @@
 // Shows "now" and "till end" in the time fields while they are empty.
 // campus.js replaces the form when the building changes, so listen on the document.
 (() => {
-  document.documentElement.classList.add("js"); // without this script the plain fields stay visible
-
   const sync = () => {
     const form = document.querySelector(".range");
     if (!form) return;

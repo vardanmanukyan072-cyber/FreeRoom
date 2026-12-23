@@ -2,7 +2,7 @@
 // view: this fetches the pages behind the building links ahead of time and swaps
 // in their content. If anything goes wrong, the link simply loads normally.
 (() => {
-  const LINKS = ".map a, .campus .filters a";
+  const LINKS = ".map a, .campus .filters a, .filters.buildings a";
   const FRESH_MS = 60 * 1000; // "free right now" goes stale, so don't keep pages long
   const main = document.querySelector("main");
   if (!main.querySelector(".map")) return;

@@ -294,8 +294,32 @@ def index():
 
 
 def _free_rooms(rooms: list, bookings: dict, q: Query) -> list:
-    return logic.free_rooms(rooms, bookings, q.start, q.hours_for, q.min_minutes,
-                            until=q.end if q.is_range else None)
+    """Longest free first, with the labs after all the other rooms."""
+    found = logic.free_rooms(rooms, bookings, q.start, q.hours_for, q.min_minutes,
+                             until=q.end if q.is_range else None)
+    return sorted(found, key=lambda f: "lab" in short_description(f.room.description, f.room.name).lower())
+
+
+def _minutes(start: dtime, end: dtime) -> int:
+    return (end.hour - start.hour) * 60 + end.minute - start.minute
+
+
+def _free_for(start: dtime, until: dtime, next_title: str | None) -> str:
+    """'2 h 15 min free'. Nothing booked until closing reads better in words."""
+    if next_title is None:
+        return "free all day" if start.hour < 12 else "free till close"
+    return f"{_duration(_minutes(start, until))} free"
+
+
+def _busy_until(bookings: list, q: Query, closes: dtime) -> tuple[dtime, dtime] | None:
+    """For a taken room: when it frees up, and until when it then stays free."""
+    again = logic.free_again_at(bookings, q.start, closes)
+    free = again and logic.free_until(bookings, again, closes)
+    return (again, free[0]) if free else None
+
+
+app.jinja_env.globals["minutes"] = _minutes
+app.jinja_env.globals["free_for"] = _free_for
 
 
 def _free_count(building: str, rooms: list, bookings: dict, q: Query) -> int | None:
@@ -399,9 +423,13 @@ def room(room_id: int):
             source = "failed"
 
     status = q.check(items, known[room_id]) if items is not None else None
+    hours = q.hours_for(known[room_id])
+    busy = None
+    if items is not None and hours and not status and not q.is_range:
+        busy = _busy_until(items, q, hours[1])
     return render_template(
         "room.html", room=known[room_id], now=now, q=q, source=source, bookings=items, status=status,
-        hours=q.hours_for(known[room_id]), checked_at=checked_at, refreshed_at=refreshed_at,
+        hours=hours, busy=busy, checked_at=checked_at, refreshed_at=refreshed_at,
         live_url=url_for("room", room_id=room_id, **{**request.args.to_dict(), "live": 1}),
         is_favorite=room_id in _cookie_ids(FAV_COOKIE), is_hidden=room_id in _cookie_ids(HIDE_COOKIE))
 
