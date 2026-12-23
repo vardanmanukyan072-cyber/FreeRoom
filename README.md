@@ -51,7 +51,7 @@ Rooms are only listed while their building is open, using the lecture-period hou
 
 The photo is `freeroom/static/campus.webp`, cropped and dimmed from the DOP20 aerial photo by the [Bayerische Vermessungsverwaltung](https://geodaten.bayern.de/opengeodata/) (CC BY 4.0, so the credit line at the bottom of the page has to stay). The clickable outlines, labels and colors are in `freeroom/campus_map.py`. A building without an outline there gets a plain button under the map.
 
-`freeroom/static/campus.js` fetches the page of each building in the background, so a tap on the map switches the list at once instead of loading a new page. Without JavaScript the same links load normally.
+`freeroom/static/nav.js` swaps views in place, so tapping a building, a time or a room does not load a new page. It fetches each building ahead of time. Without JavaScript the same links load normally.
 
 ## Hosting (free)
 

@@ -26,6 +26,7 @@
   .card .state.soon { color:var(--warn); }
   .card .state.taken { color:var(--bad); }
   .card:active { transform: scale(.98); }
+  .card.loading { opacity:.6; }
   .room { font-weight: 700; font-size: 1.2rem; font-variant-numeric: tabular-nums; }
   .sub { color: var(--muted); font-size: .85rem; }
   .note { background: var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 16px; color: var(--muted); }
@@ -150,6 +151,10 @@
 <body><main>
 {% block body %}{% endblock %}
 <footer>Data from the public TH Rosenheim sPlan. Always double check before you settle in.{% block credit %}{% endblock %}</footer>
-</main>{% block scripts %}{% endblock %}
-<script src="{{ url_for('static', filename='prefs.js', v=1) }}" defer></script></body>
+</main>
+{# Every page loads them all, because nav.js can turn one view into another. #}
+<script src="{{ url_for('static', filename='form.js', v=2) }}"></script>
+{% for name in ['nav.js', 'view.js', 'room.js', 'prefs.js'] %}
+<script src="{{ url_for('static', filename=name, v=3) }}" defer></script>
+{% endfor %}</body>
 </html>
