@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}FreeRoom{% endblock %}</title>
-<script>document.documentElement.classList.add("js"); /* without scripts everything stays open */</script>
+<script>document.documentElement.classList.add("js"); /* without scripts everything stays open */
+  document.addEventListener("touchstart", () => {}, { passive: true }); /* lets iPhones show :active */</script>
 <style>
   :root { --bg:#f6f7f9; --card:#fff; --ink:#1d2330; --muted:#667085; --warn:#b45309; --ok:#12805c; --okbg:#e7f6ef; --bad:#b42318; --badbg:#fdecea; --line:#e4e7ec; }
   @media (prefers-color-scheme: dark) {
@@ -135,6 +136,13 @@
     .js.show-map .filters.buildings { display:none; }
     .js .layout:not(.ranged) .range { display:none; }
     .js.show-later .layout .range { display:grid; }
+  }
+  a, button, summary { touch-action: manipulation; }
+  /* Fingers need targets at least 44px tall. */
+  @media (pointer: coarse) {
+    .filters a { display:flex; align-items:center; justify-content:center; min-height:44px; }
+    button.chip { min-height:44px; }
+    header p a { display:inline-block; padding:14px 16px 14px 0; margin:-14px 0; }
   }
   footer { margin-top: 24px; color: var(--muted); font-size: .8rem; }
 </style>
