@@ -103,6 +103,17 @@ The photo is `freeroom/static/campus.webp`, cropped and dimmed from the DOP20 ae
 
 The free Render tier sleeps after 15 minutes without visitors, and waking it takes about 30 seconds. To avoid that, the app requests its own `/healthz` every 10 minutes (`freeroom/keepawake.py`; `KEEP_AWAKE_SECONDS=0` turns it off). Running all month uses up to 744 of the workspace's 750 free hours, so a second free service in the same Render workspace would run out.
 
+## Pausing sPlan requests
+
+When the university's website is down, stop both things that contact sPlan:
+
+- The scheduled refresh: in the Actions tab, open **Nightly timetable refresh** and choose "Disable workflow".
+- The live check on room pages: set the default of `SPLAN_PAUSED` in `freeroom/config.py` to `"1"`.
+
+The site then runs on the last saved plan, which covers two weeks. To resume, enable the workflow, start it once with "Run workflow", and set `SPLAN_PAUSED` back to `"0"`.
+
+Both have been paused since 25.12.2026.
+
 ## Ideas for later
 
 - Filters: room type (lecture room vs lab), projector, seats

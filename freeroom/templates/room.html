@@ -38,6 +38,8 @@
 {% if source == "saved" %}
   <p class="sub" role="status">{% if bookings is not none %}Saved plan{% if refreshed_at %} from {{ refreshed_at[:16].replace("T", " ") }}{% endif %}. {% endif %}<span class="checking">Checking sPlan for changes…</span>
     <noscript><a href="{{ live_url }}">Check sPlan now</a></noscript></p>
+{% elif source == "paused" %}
+  <p class="note">sPlan is not available at the moment, so this room is not confirmed.{% if bookings is not none %} Showing the saved plan{% if refreshed_at %} from {{ refreshed_at[:16].replace("T", " ") }}{% endif %}.{% else %} The saved plan does not cover this day.{% endif %}</p>
 {% elif source == "failed" %}
   <p class="note">Could not reach sPlan just now, so this room is not confirmed.{% if bookings is not none %} Showing the saved plan{% if refreshed_at %} from {{ refreshed_at[:16].replace("T", " ") }}{% endif %}.{% endif %}</p>
 {% elif bookings is not none %}
