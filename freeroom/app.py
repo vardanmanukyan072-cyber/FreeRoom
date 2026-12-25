@@ -263,7 +263,7 @@ def index():
     favs, hidden = _cookie_ids(FAV_COOKIE), _cookie_ids(HIDE_COOKIE)
     ctx = dict(now=now, q=q, rooms=None, favorites=[], hidden_rooms=[], min_choices=MIN_CHOICES,
                refreshed_at=None, covered_from=None, covered_to=None, closed=False, buildings=[],
-               free_counts={})
+               free_counts={}, splan_paused=config.SPLAN_PAUSED)
     conn = _open_db()
     if conn is None:
         return _index_page(error="No timetable data yet. Run the nightly refresh first.", **ctx)
@@ -410,9 +410,9 @@ def room(room_id: int):
         conn.close()
 
     # source: where the bookings on the page come from.
-    source, items, checked_at = "saved", saved, None
+    source, items, checked_at = "paused" if config.SPLAN_PAUSED else "saved", saved, None
     hit = cached_live(room_id, q.day)
-    if hit or request.args.get("live"):
+    if hit or (request.args.get("live") and not config.SPLAN_PAUSED):
         try:
             items = hit[1] if hit else live_bookings(room_id, q.day)
             hit = hit or cached_live(room_id, q.day)
