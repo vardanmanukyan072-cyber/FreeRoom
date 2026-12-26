@@ -289,6 +289,7 @@ def splan_calls(monkeypatch):
     """Replace the live check, with an empty cache, and count how often it is asked."""
     import freeroom.app
     calls = []
+    monkeypatch.setattr(config, "SPLAN_PAUSED", False)
     monkeypatch.setattr(freeroom.app, "_live_cache", {})
     monkeypatch.setattr(freeroom.app._splan, "semester_for", lambda day: 1)
 
@@ -324,6 +325,16 @@ def test_room_page_keeps_the_saved_plan_if_splan_fails(client, splan_calls, monk
     monkeypatch.setattr(freeroom.app._splan, "week_bookings", down)
     page = client.get("/room/1?at=08:00&live=1").get_data(as_text=True)
     assert "Could not reach sPlan" in page and "Baustatik" in page
+
+
+def test_paused_room_page_never_asks_splan(client, splan_calls, monkeypatch):
+    monkeypatch.setattr(config, "SPLAN_PAUSED", True)
+    for url in ("/room/1?at=08:00", "/room/1?at=08:00&live=1"):
+        page = client.get(url).get_data(as_text=True)
+        assert "Baustatik" in page and "Showing the saved plan" in page
+        assert "data-live" not in page
+    assert "Live checks are paused" in client.get("/?at=08:00").get_data(as_text=True)
+    assert not splan_calls
 
 
 def test_semester_list_is_asked_only_once(monkeypatch):

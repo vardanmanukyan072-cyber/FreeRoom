@@ -138,7 +138,7 @@
       </a>{{ star_button(f.room, false) }}</li>
     {% endfor %}
     </ul>
-    <p class="sub">Tap a room to check it live in sPlan, or the star to keep it on top.</p>
+    <p class="sub">{% if splan_paused %}Live checks are paused while sPlan is not available. Tap the star to keep a room on top.{% else %}Tap a room to check it live in sPlan, or the star to keep it on top.{% endif %}</p>
   {% else %}
     <p class="note">{% if q.is_range %}No {{ "other " if favorites }}room is free for that whole time. Try a shorter range.{% elif q.min_minutes %}No {{ "other " if favorites }}room is free for {{ duration(q.min_minutes) }} or more. Try a shorter minimum.{% else %}No {{ "other " if favorites }}free room right now. Try again after the next break.{% endif %}</p>
   {% endif %}

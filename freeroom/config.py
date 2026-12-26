@@ -24,6 +24,11 @@ EXCLUDE_WORDS = [
     if w.strip()
 ]
 
+# Paused: the web app never contacts sPlan and room pages show the saved plan.
+# On since the university's website went down on 23.12.2026. Set the default
+# back to "0" when it works again, and enable the refresh workflow (see README).
+SPLAN_PAUSED = os.environ.get("SPLAN_PAUSED", "1").strip().lower() not in {"", "0", "false", "no"}
+
 # Seconds to wait between two requests to sPlan, so we stay polite.
 REQUEST_DELAY = float(os.environ.get("REQUEST_DELAY", "1.5"))
 USER_AGENT = os.environ.get(
